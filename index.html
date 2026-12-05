@@ -27,7 +27,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 <div class="row"><span class="l">アルゴリズム</span><select id="meth"><option value="B1">B1 確率的画素変換</option><option value="B2">B2 固定紙目マップ</option><option value="B3" selected>B3 紙目＋確率の併用</option></select></div>
 <div class="row"><span class="l">解像度</span><select id="res"></select></div>
 <div class="row"><span class="l">表示</span><select id="vm"><option value="1">原寸</option><option value="2">拡大×2</option><option value="4">拡大×4</option><option value="r2">面積平均 1/2</option><option value="r4">面積平均 1/4</option></select></div>
-<div id="sl"></div><div class="note">紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div>
+<div id="sl"></div><div class="note">紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
 <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="clr">全消去</button><button id="ramp">階調ランプ</button></div>
 <div class="row"><button id="cmpb">B1/B2/B3を並べて比較</button></div>
 <div class="row"><button id="sv">保存</button><button id="ld">読込</button><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
@@ -39,7 +39,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 const $=i=>document.getElementById(i);
 const TOOLS={tip:['先端',{size:6,density:.8,hard:.6}],side:['側面',{size:24,density:.5,streak:.5}],smudge:['擦筆',{size:24,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:20,density:.25,hard:.3}],erase:['消しゴム',{size:20,density:1,hard:.6}]};
 const P={size:6,density:.8,hard:.6,streak:.5,spread:1,move:1.5};
-const AL={method:'B3',mix:.3,grain:3,pseed:7};
+const AL={method:'B3',mix:.3,grain:1.5,pseed:7,ppm:2.4};
 let W=512,tool='tip',vm='1',log=[],redo=[],S,cur=null,R=null,results=[],raf=0,syncs=[];
 // ---- 決定的ハッシュ（整数演算のみ）
 function hh(x,y,s){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1274126177))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296}
@@ -113,13 +113,26 @@ async function report(S,el){const N=S.W*S.W,raw=Math.ceil(N/8)+16;let black=0;fo
  try{rows.splice(1,0,['deflate(実測)',Math.min(raw,await defl(S.b,N))]);el.innerHTML=h(rows)}catch(e){}
  return rows}
 // ---- 再構築・UI
-function rebuild(){S=renderLog(W,AL,log);dirty();report(S,$('st'))}
+// ---- 実寸の目安（1mmあたりのpxから、絵の大きさ・太さ・紙目を身近なものに換算）
+const ref=(v,a)=>{for(const[t,s]of a)if(v<=t)return s;return a[a.length-1][1]};
+const SZ=[[2.5,'切手より小さい'],[3.5,'切手1枚ぶん'],[6,'名刺くらい'],[9,'名刺〜L判写真の短辺くらい'],[12.7,'L判写真くらい'],[15,'葉書くらい'],[21,'葉書より大きい〜A5くらい'],[30,'A4くらい'],[42,'A3くらい'],[59.4,'A2くらい'],[84.1,'A1くらい'],[1e9,'A1より大きい']];
+const TH=[[.7,'シャープペンの芯（0.5mm）くらい'],[1.5,'ボールペンの線くらい'],[3,'鉛筆の芯（約2mm）くらい'],[8,'鉛筆の軸（約7mm）くらい'],[1e9,'太字マーカーくらい']];
+const GR=[[.3,'きめ細かい紙目'],[.6,'画用紙くらいの紙目（目安）'],[1,'やや粗い紙目'],[1e9,'実物より粗い紙目（拡大された紙目）']];
+function note(){const p=AL.ppm,cm=n=>(n/p/10).toFixed(1),mm=n=>(n/p).toFixed(1);
+ $('scale').innerHTML=`<div><b>いまの設定：1mm＝${p}px（約${Math.round(p*25.4)}dpi）</b></div>`+
+ `<div>絵の大きさ：約${cm(W)}cm角（${ref(W/p/10,SZ)}）</div>`+
+ `<div>いまの太さ設定：約${mm(P.size)}mm（${ref(P.size/p,TH)}）</div>`+
+ `<div>紙目の大きさ：約${mm(AL.grain)}mm（${ref(AL.grain/p,GR)}）</div>`+
+ '<table><tr><th>解像度</th><th>絵の大きさ</th><th>目安</th></tr>'+[128,256,384,512,768,1024,2048].map(n=>`<tr><td>${n}</td><td>${cm(n)}cm角</td><td style="text-align:left">${ref(n/p/10,SZ)}</td></tr>`).join('')+'</table>'+
+ '<div>※絵の大きさは正方形の一辺で比べています（切手2.5×3cm、名刺5.5×9.1cm、L判8.9×12.7cm、葉書10×14.8cm、A4 21×29.7cm、A3 29.7×42cm、A2 42×59.4cm、A1 59.4×84.1cm）。実際のコンテ画はA4〜A3が多いと思われます（一般的な目安）。解像度2048は表示のみの参考値です。太さと紙目の目安は概算です。</div>'}
+function rebuild(){S=renderLog(W,AL,log);dirty();report(S,$('st'));note()}
 let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>report(S,$('st')),250)};
 function mk(par,def,obj,fn){const[k,l,mn,mx,st]=def,r=document.createElement('div');r.className='row';
  r.innerHTML=`<span class="l">${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}"><b></b>`;const i=r.children[1],o=r.children[2];
  const sync=()=>{i.value=obj[k];o.textContent=obj[k]};sync();i.oninput=()=>{obj[k]=+i.value;o.textContent=i.value;fn&&fn()};par.append(r);syncs.push(sync)}
-[['size','太さ(px)',1,80,1],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['move','移動量(擦筆)',.2,4,.1]].forEach(d=>mk($('sl'),d,P));
+[['size','太さ(px)',1,80,1],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['move','移動量(擦筆)',.2,4,.1]].forEach(d=>mk($('sl'),d,P,note));
 [['mix','B3の確率混合比',0,1,.01],['grain','紙目の大きさ',1,10,.5],['pseed','紙目シード',1,99,1]].forEach(d=>mk($('asl'),d,AL,rebuild));
+mk($('asl'),['ppm','1mmあたりのpx',1,20,.1],AL,note);
 for(const t in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[t][0];b.dataset.t=t;b.onclick=()=>{tool=t;Object.assign(P,TOOLS[t][1]);syncs.forEach(f=>f());mark()};$('tools').append(b)}
 const mark=()=>[...$('tools').children].forEach(b=>b.classList.toggle('on',b.dataset.t===tool));mark();
 [128,256,384,512,768,1024].forEach(n=>$('res').add(new Option(n+'×'+n,n,0,n===W)));
