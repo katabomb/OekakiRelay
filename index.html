@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>コンテ描画技法実験室</title>
+<title>コンテ描画技法実験室 v2.1</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -30,7 +30,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 <div class="row">作品サイズ <select id="paperSize"><option value="100">はがき</option><option value="148">A5</option><option value="210" selected>A4</option><option value="297">A3（実験用）</option></select></div><div id="sl"></div><div class="note">作品サイズ・紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
 <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="clr">全消去</button><button id="ramp">階調ランプ</button></div>
 <div class="row"><button id="cmpb">B1/B2/B3を並べて比較</button></div>
-<div class="row"><button id="sv">保存</button><button id="ld">読込</button><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
+<div class="row"><button id="fs">ファイルに保存</button><button id="fl">ファイルから読込</button><input id="fi" type="file" accept=".json,application/json" hidden></div><div class="row"><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
 <textarea id="io" rows="3" placeholder="JSONの書出・取込用（コピーして保管できます）"></textarea>
 <textarea id="memo" rows="3" placeholder="実験メモ（保存に含まれます）"></textarea>
 </div><div id="main"><div id="view"><canvas id="cv"></canvas></div><div id="st"></div><div id="cmp"></div>
@@ -152,8 +152,9 @@ $('cmpb').onclick=async()=>{const box=$('cmp');box.innerHTML='';for(const m of['
 const pack=()=>JSON.stringify({v:1,alg:AL,W,P,tool,log,results,memo:$('memo').value});
 function unpack(j){const o=JSON.parse(j);Object.assign(AL,o.alg);W=o.W;Object.assign(P,o.P);tool=o.tool;log=o.log||[];results=o.results||[];$('memo').value=o.memo||'';redo=[];
  $('meth').value=AL.method;$('res').value=W;$('paperSize').value=AL.paperMM;syncs.forEach(f=>f());mark();rebuild()}
-$('sv').onclick=()=>{try{localStorage.setItem('conteLab',pack());$('io').value='ブラウザに保存しました'}catch(e){$('io').value='保存できませんでした：'+e.message}};
-$('ld').onclick=()=>{try{const j=localStorage.getItem('conteLab');j?unpack(j):$('io').value='保存データがありません'}catch(e){$('io').value='読込できませんでした'}};
+$('fs').onclick=()=>{try{const blob=new Blob([pack()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ConteLab_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);$('io').value='ファイルの保存を開始しました'}catch(e){$('io').value='保存できませんでした：'+e.message}};
+$('fl').onclick=()=>$('fi').click();
+$('fi').onchange=async()=>{const f=$('fi').files[0];if(!f)return;try{const j=await f.text(),o=JSON.parse(j);if(o.v!==1||![128,256,384,512,768,1024].includes(o.W)||!o.alg||!o.P||!Array.isArray(o.log)||!TOOLS[o.tool])throw Error('対応する作品ファイルではありません');if(log.length&&!confirm('現在の作品を置き換えますか？'))return;const old=pack();try{unpack(j)}catch(e){unpack(old);throw e}$('io').value='ファイルから読み込みました：'+f.name}catch(e){$('io').value='読込できませんでした：'+e.message}finally{$('fi').value=''}};
 $('ex').onclick=()=>{$('io').value=pack();$('io').select()};
 $('im').onclick=()=>{try{unpack($('io').value)}catch(e){$('io').value='JSONを読めませんでした'}};
 rebuild();
