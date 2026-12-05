@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>コンテ描画技法実験室 v2.6</title>
+<title>コンテ描画技法実験室 v2.7</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -26,20 +26,26 @@ button.on{background:var(--ac);color:var(--bg)}textarea{width:100%;box-sizing:bo
 table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);padding:1px 6px;text-align:right}
 #cmp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cb{max-width:100%;overflow:auto}
 .note{color:var(--mut);font-size:11px}
+
+#app{display:grid;grid-template-columns:260px minmax(0,1fr) 280px;align-items:start;gap:8px}
+#ctl{width:auto;min-width:0;box-sizing:border-box}#main{min-width:0;overflow:visible}#right{min-width:0;display:grid;gap:8px}.panel{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:8px;min-width:0;overflow-wrap:anywhere}#zoomrow .l{width:auto}#zoomrow input{max-width:260px}#view{max-height:none;max-width:100%;width:fit-content;box-sizing:border-box}#cmp{grid-column:1/-1;min-width:0}#st{overflow:auto}#st table{font-size:11px}
+@media(min-width:1100px){#ctl,#right{max-height:calc(100dvh - 16px);overflow:auto}#main{position:sticky;top:8px}}
+@media(min-width:701px) and (max-width:1099px){#app{grid-template-columns:240px minmax(0,1fr)}#right{grid-column:2}#ctl{grid-row:1/3}}
+@media(max-width:700px){#app{display:flex;flex-direction:column}#main,#ctl,#right{width:100%;box-sizing:border-box}#main{order:-1}#view{max-height:none}#zoomrow .row{gap:4px}#zoomrow input{max-width:none}}
 </style></head><body><div id="app"><div id="ctl">
-<h3>コンテ描画技法実験室 v2.6</h3>
+<h3>コンテ描画技法実験室 v2.7</h3>
 
 <div class="row"><span class="l">アルゴリズム</span><select id="meth"><option value="B1">B1 確率的画素変換</option><option value="B2">B2 固定紙目マップ</option><option value="B3" selected>B3 紙目＋確率の併用</option></select></div>
 <div class="row"><span class="l">解像度</span><select id="res"></select></div>
-<div class="row"><span class="l">表示</span><input id="vm" type="range" min="25" max="400" step="5" value="200"><b id="vmLabel">200%</b></div>
-<div class="row">作品サイズ <select id="paperSize"><option value="100">はがき</option><option value="148">A5</option><option value="210" selected>A4</option><option value="297">A3（実験用）</option></select></div><div class="row"><button id="refLoad">下絵を選択</button><button id="refClear">下絵を外す</button><input id="refFile" type="file" accept="image/*" hidden></div><div class="row"><label><input id="refShow" type="checkbox" checked>下絵表示</label><span>濃さ</span><input id="refOpacity" type="range" min="0" max="0.8" step="0.05" value="0.3"></div><div id="sl"></div><div class="note">側面の角度：0°は移動方向に直角、±90°は平行。青い楕円は接触範囲の目安で、作品には残りません。</div><div class="note">作品サイズ・紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
+
+<div class="row">作品サイズ <select id="paperSize"><option value="100">はがき</option><option value="148">A5</option><option value="210" selected>A4</option><option value="297">A3（実験用）</option></select></div><div id="sl"></div><div class="note">側面の角度：0°は移動方向に直角、±90°は平行。青い楕円は接触範囲の目安で、作品には残りません。</div><div class="note">作品サイズ・紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
 <div class="row"><button id="clr">全消去</button><button id="ramp">階調ランプ</button></div>
 <div class="row"><button id="cmpb">B1/B2/B3を並べて比較</button></div>
-<div class="row"><button id="fs">ファイルに保存</button><button id="fl">ファイルから読込</button><input id="fi" type="file" accept=".json,application/json" hidden></div><div class="row"><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
+</div><div id="main"><div id="drawbar"><div id="tools" class="row"></div><div class="row"><button id="undo">Undo</button><button id="redo">Redo</button></div></div><div id="zoomrow"><div class="row"><span class="l">表示</span><input id="vm" type="range" min="25" max="400" step="5" value="200"><b id="vmLabel">200%</b><button id="fit">画面に合わせる</button></div></div><div id="view"><canvas id="cv"></canvas><div id="footprint" style="position:absolute;pointer-events:none;display:none;border:1px solid #1689ce;box-shadow:0 0 0 1px white;border-radius:50%;box-sizing:border-box;transform:translate(-50%,-50%);"></div></div></div><aside id="right"><section class="panel"><h3>下絵設定</h3><div class="row"><button id="refLoad">下絵を選択</button><button id="refClear">下絵を外す</button><input id="refFile" type="file" accept="image/*" hidden></div><div class="row"><label><input id="refShow" type="checkbox" checked>下絵表示</label><span>濃さ</span><input id="refOpacity" type="range" min="0" max="0.8" step="0.05" value="0.3"></div></section><section class="panel"><h3>保存・読込</h3><div class="row"><button id="fs">ファイルに保存</button><button id="fl">ファイルから読込</button><input id="fi" type="file" accept=".json,application/json" hidden></div><div class="row"><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
 <textarea id="io" rows="3" placeholder="JSONの書出・取込用（コピーして保管できます）"></textarea>
 <textarea id="memo" rows="3" placeholder="実験メモ（保存に含まれます）"></textarea>
-</div><div id="main"><div id="drawbar"><div id="tools" class="row"></div><div class="row"><button id="undo">Undo</button><button id="redo">Redo</button></div></div><div id="view"><canvas id="cv"></canvas><div id="footprint" style="position:absolute;pointer-events:none;display:none;border:1px solid #1689ce;box-shadow:0 0 0 1px white;border-radius:50%;box-sizing:border-box;transform:translate(-50%,-50%);"></div></div><details id="statsPanel"><summary>容量・圧縮率の詳細</summary><div id="st"></div></details><div id="cmp"></div>
-<div class="note">容量は推定値を含みます。圧縮率は仮定せず、すべて実測・推定で表示します。「紙目文脈」は復号側が同じ紙目を再生成できる前提の推定です。</div></div></div>
+</section><section class="panel"><details id="statsPanel"><summary>容量・圧縮率の詳細</summary><div id="st"></div></details>
+<div class="note">容量は推定値を含みます。圧縮率は仮定せず、すべて実測・推定で表示します。「紙目文脈」は復号側が同じ紙目を再生成できる前提の推定です。</div></section></aside><div id="cmp"></div></div>
 <script>
 const $=i=>document.getElementById(i);
 const TOOLS={tip:['角',{size:2.4,density:.8,hard:.6}],face:['端面',{size:7,density:.65,hard:.6}],side:['側面',{size:30,density:.5,streak:.5}],smudge:['擦筆',{size:15,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:10,density:.25,hard:.3}],erase:['消しゴム',{size:7,density:1,hard:.6}]};
@@ -142,7 +148,7 @@ $('paperSize').onchange=e=>{AL.paperMM=+e.target.value;rebuild()};$('vm').value=
 for(const t in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[t][0];b.dataset.t=t;b.onclick=()=>{tool=t;Object.assign(P,TOOLS[t][1]);syncs.forEach(f=>f());mark();note()};$('tools').append(b)}
 const mark=()=>[...$('tools').children].forEach(b=>b.classList.toggle('on',b.dataset.t===tool));mark();
 [128,256,384,512,768,1024].forEach(n=>$('res').add(new Option(n+'×'+n,n,0,n===W)));
-$('res').onchange=e=>{W=+e.target.value;rebuild()};$('meth').onchange=e=>{AL.method=e.target.value;rebuild()};$('vm').oninput=e=>{vm=String(+e.target.value/100);$('vmLabel').textContent=e.target.value+'%';dirty()};
+$('res').onchange=e=>{W=+e.target.value;rebuild();if(autoFit)requestAnimationFrame(fitCanvas)};$('meth').onchange=e=>{AL.method=e.target.value;rebuild()};$('vm').oninput=e=>{autoFit=false;setZoom(+e.target.value)};
 const cv=$('cv');
 let hover=null, hoverAngle=0, refImage=null;
 function drawReference(){if(!refImage||!$('refShow').checked)return;const c=cv.getContext('2d'),w=cv.width,h=cv.height,k=Math.min(w/refImage.width,h/refImage.height);c.save();c.globalAlpha=+$('refOpacity').value;c.globalCompositeOperation='multiply';c.drawImage(refImage,(w-refImage.width*k)/2,(h-refImage.height*k)/2,refImage.width*k,refImage.height*k);c.restore()}
@@ -164,11 +170,16 @@ $('cmpb').onclick=async()=>{const box=$('cmp');box.innerHTML='';for(const m of['
  results.push({t:new Date().toISOString(),W,strokes:log.length,alg:{...AL,method:m},rows});if(results.length>60)results.shift()}};
 const pack=()=>JSON.stringify({v:1,alg:AL,W,P,tool,log,results,memo:$('memo').value});
 function unpack(j){const o=JSON.parse(j);Object.assign(AL,o.alg);W=o.W;Object.assign(P,o.P);tool=o.tool;log=o.log||[];results=o.results||[];$('memo').value=o.memo||'';redo=[];
- $('meth').value=AL.method;$('res').value=W;$('paperSize').value=AL.paperMM;syncs.forEach(f=>f());mark();rebuild()}
+ $('meth').value=AL.method;$('res').value=W;$('paperSize').value=AL.paperMM;syncs.forEach(f=>f());mark();rebuild();if(autoFit)requestAnimationFrame(fitCanvas)}
 $('fs').onclick=()=>{try{const blob=new Blob([pack()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ConteLab_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);$('io').value='ファイルの保存を開始しました'}catch(e){$('io').value='保存できませんでした：'+e.message}};
 $('fl').onclick=()=>$('fi').click();
 $('fi').onchange=async()=>{const f=$('fi').files[0];if(!f)return;try{const j=await f.text(),o=JSON.parse(j);if(o.v!==1||![128,256,384,512,768,1024].includes(o.W)||!o.alg||!o.P||!Array.isArray(o.log)||!TOOLS[o.tool])throw Error('対応する作品ファイルではありません');if(log.length&&!confirm('現在の作品を置き換えますか？'))return;const old=pack();try{unpack(j)}catch(e){unpack(old);throw e}$('io').value='ファイルから読み込みました：'+f.name}catch(e){$('io').value='読込できませんでした：'+e.message}finally{$('fi').value=''}};
 $('ex').onclick=()=>{$('io').value=pack();$('io').select()};
 $('im').onclick=()=>{try{unpack($('io').value)}catch(e){$('io').value='JSONを読めませんでした'}};
-rebuild();
+let autoFit=true;
+function setZoom(percent){$('vm').value=percent;vm=String(percent/100);$('vmLabel').textContent=percent+'%';dirty();updateViewLimit()}
+function updateViewLimit(){const v=$('view');v.style.maxHeight=Math.max(80,window.innerHeight-v.getBoundingClientRect().top-8)+'px'}
+function fitCanvas(){const v=$('view'),m=$('main');const avail=Math.min(m.clientWidth-2,window.innerHeight-(v.getBoundingClientRect().top-$('main').getBoundingClientRect().top)-18);const percent=Math.max(25,Math.min(400,Math.floor(avail/W*20)*5));setZoom(percent)}
+$('fit').onclick=()=>{autoFit=true;fitCanvas()};window.addEventListener('resize',()=>{if(autoFit)fitCanvas();else updateViewLimit()});
+rebuild();requestAnimationFrame(fitCanvas);
 </script></body></html>
