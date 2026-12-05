@@ -22,12 +22,12 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 #cmp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cb{max-width:100%;overflow:auto}
 .note{color:var(--mut);font-size:11px}
 </style></head><body><div id="app"><div id="ctl">
-<h3>コンテ描画技法実験室</h3>
+<h3>コンテ描画技法実験室 v2</h3>
 <div id="tools" class="row"></div>
 <div class="row"><span class="l">アルゴリズム</span><select id="meth"><option value="B1">B1 確率的画素変換</option><option value="B2">B2 固定紙目マップ</option><option value="B3" selected>B3 紙目＋確率の併用</option></select></div>
 <div class="row"><span class="l">解像度</span><select id="res"></select></div>
 <div class="row"><span class="l">表示</span><select id="vm"><option value="1">原寸</option><option value="2">拡大×2</option><option value="4">拡大×4</option><option value="r2">面積平均 1/2</option><option value="r4">面積平均 1/4</option></select></div>
-<div id="sl"></div><div class="note">紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
+<div class="row">作品サイズ <select id="paperSize"><option value="100">はがき</option><option value="148">A5</option><option value="210" selected>A4</option><option value="297">A3（実験用）</option></select></div><div id="sl"></div><div class="note">作品サイズ・紙目・混合比を変えると、記録した操作を全て再生し直します。</div><div id="asl"></div><div id="scale" class="note"></div>
 <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="clr">全消去</button><button id="ramp">階調ランプ</button></div>
 <div class="row"><button id="cmpb">B1/B2/B3を並べて比較</button></div>
 <div class="row"><button id="sv">保存</button><button id="ld">読込</button><button id="ex">JSON書出</button><button id="im">JSON取込</button></div>
@@ -37,10 +37,10 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 <div class="note">容量は推定値を含みます。圧縮率は仮定せず、すべて実測・推定で表示します。「紙目文脈」は復号側が同じ紙目を再生成できる前提の推定です。</div></div></div>
 <script>
 const $=i=>document.getElementById(i);
-const TOOLS={tip:['先端',{size:6,density:.8,hard:.6}],side:['側面',{size:24,density:.5,streak:.5}],smudge:['擦筆',{size:24,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:20,density:.25,hard:.3}],erase:['消しゴム',{size:20,density:1,hard:.6}]};
-const P={size:6,density:.8,hard:.6,streak:.5,spread:1,move:1.5};
-const AL={method:'B3',mix:.3,grain:1.5,pseed:7,ppm:2.4};
-let W=512,tool='tip',vm='1',log=[],redo=[],S,cur=null,R=null,results=[],raf=0,syncs=[];
+const TOOLS={tip:['角',{size:2.4,density:.8,hard:.6}],face:['端面',{size:7,density:.65,hard:.6}],side:['側面',{size:50,density:.5,streak:.5}],smudge:['擦筆',{size:15,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:10,density:.25,hard:.3}],erase:['消しゴム',{size:7,density:1,hard:.6}]};
+const P={size:2.4,density:.8,hard:.6,streak:.5,spread:1,move:1.5,angle:0};
+const AL={method:'B3',mix:.3,grain:1.5,pseed:7,ppm:2.4,paperMM:210};
+let W=512,tool='tip',vm='2',log=[],redo=[],S,cur=null,R=null,results=[],raf=0,syncs=[];
 // ---- 決定的ハッシュ（整数演算のみ）
 function hh(x,y,s){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1274126177))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296}
 // ---- 紙目マップ（値ノイズ3段＋順位均等化）
@@ -62,13 +62,13 @@ const on=(S,a,x,y,sd,ss)=>{const m=S.alg.method;if(m==='B1')return hh(x,y,sd)<a;
 function dab(S,st,s,cx,cy,pr,ux,uy,n){
  const W=S.W,b=S.b,T=S.T,p=st.p,tl=st.tool,sz=Math.max(1,p.size*s),sd=st.seed*100003+n,ss=st.seed;
  let A=sz/2,Bh=A,ex=1,ey=0;
- if(tl==='side'){A=sz*1.2;Bh=Math.max(.7,sz*.22);ex=-uy;ey=ux}
+ if(tl==='side'){A=sz/2;Bh=Math.max(.7,sz*.07);const ang=(p.angle||0)*Math.PI/180;ex=-uy*Math.cos(ang)+ux*Math.sin(ang);ey=ux*Math.cos(ang)+uy*Math.sin(ang)}
  const rad=Math.max(A,Bh)+1.5,x0=Math.max(0,Math.floor(cx-rad)),x1=Math.min(W-1,Math.ceil(cx+rad)),y0=Math.max(0,Math.floor(cy-rad)),y1=Math.min(W-1,Math.ceil(cy+rad));
  const L=p.move*Math.max(1,sz*.15);
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
   const dx=x-cx,dy=y-cy,al=dx*ex+dy*ey,ac=-dx*ey+dy*ex,d=Math.hypot(al/A,ac/Bh);if(d>=1)continue;
   const pf=d<p.hard?1:(1-d)/(1-p.hard+1e-6),i=y*W+x;let a=p.density*pr*pf;if(a<=0)continue;
-  if(tl==='tip'||tl==='side'){
+  if(tl==='tip'||tl==='face'||tl==='side'){
    if(tl==='side'){const v=(x*ex+y*ey)/1.7,iv=Math.floor(v),f=v-iv;a*=1-p.streak*(hh(iv,0,ss)*(1-f)+hh(iv+1,0,ss)*f)}
    if(!b[i]&&on(S,a,x,y,sd,ss))b[i]=1;
   }else if(tl==='smudge'){
@@ -79,17 +79,17 @@ function dab(S,st,s,cx,cy,pr,ux,uy,n){
   }else if(b[i]&&on(S,a,x,y,sd,ss))b[i]=0;
  }}
 // ---- ストローク実行器（ライブ描画と再生で同一コード）
-function runner(S,st,s){let last=null,carry=0,sx=0,sy=0,pts=0;const sz=st.p.size*s,step=Math.max(1,sz*(st.tool==='tip'?.2:.15));
+function runner(S,st,s){let last=null,carry=0,sx=0,sy=0,pts=0;const sz=st.p.size*s,step=Math.max(1,sz*(st.tool==='side'?.025:.2));
  return{add(q){const x=q.x*s,y=q.y*s;if(!last){last={x,y,p:q.p};return}
   const dx=x-last.x,dy=y-last.y,d=Math.hypot(dx,dy);if(d<.01)return;let ux=dx/d,uy=dy/d;
   if(!pts){sx=ux;sy=uy}else{sx=.6*sx+.4*ux;sy=.6*sy+.4*uy}const m=Math.hypot(sx,sy)||1;ux=sx/m;uy=sy/m;
   let p=carry;while(p<=d){const t=p/d;dab(S,st,s,last.x+dx*t,last.y+dy*t,last.p+(q.p-last.p)*t,ux,uy,S.n++);p+=step}
   carry=p-d;last={x,y,p:q.p};pts++},
  end(){if(last&&!pts)dab(S,st,s,last.x,last.y,last.p,1,0,S.n++)}}}
-function newState(W,alg){return{W,b:new Uint8Array(W*W),T:paper(W,alg.grain,alg.pseed),alg,stamp:new Int32Array(W*W).fill(-1),n:0}}
-function applyStroke(S,st){const s=S.W/st.w;
+function newState(W,alg){return{W,b:new Uint8Array(W*W),T:paper(W,Math.max(.65,alg.grain*W/alg.paperMM),alg.pseed),alg,stamp:new Int32Array(W*W).fill(-1),n:0}}
+function applyStroke(S,st){const s=S.W/st.w*(st.paperMM?st.paperMM/S.alg.paperMM:1);
  if(st.tool==='ramp'){const W=S.W;for(let y=Math.floor(W*.88);y<W;y++)for(let x=0;x<W;x++)if(on(S,(x+.5)/W,x,y,y*7+3,st.seed))S.b[y*W+x]=1;return}
- const r=runner(S,st,s);st.pts.forEach(q=>r.add(q));r.end()}
+ const r=runner(S,{...st,p:{...st.p,size:st.p.size*(st.paperMM?st.paperMM/S.alg.paperMM:1)}},S.W/st.w);st.pts.forEach(q=>r.add(q));r.end()}
 function renderLog(W,alg,lg){const S=newState(W,alg);lg.forEach(st=>applyStroke(S,st));return S}
 // ---- 表示（原寸・拡大はCSS拡大、縮小は線形光での面積平均）
 function drawTo(cv,b,W,m){const k=m[0]==='r'?+m.slice(1):1,z=m[0]==='r'?1:+m,w=Math.floor(W/k);cv.width=cv.height=w;cv.style.width=w*z+'px';
@@ -118,11 +118,11 @@ const ref=(v,a)=>{for(const[t,s]of a)if(v<=t)return s;return a[a.length-1][1]};
 const SZ=[[2.5,'切手より小さい'],[3.5,'切手1枚ぶん'],[6,'名刺くらい'],[9,'名刺〜L判写真の短辺くらい'],[12.7,'L判写真くらい'],[15,'葉書くらい'],[21,'葉書より大きい〜A5くらい'],[30,'A4くらい'],[42,'A3くらい'],[59.4,'A2くらい'],[84.1,'A1くらい'],[1e9,'A1より大きい']];
 const TH=[[.7,'シャープペンの芯（0.5mm）くらい'],[1.5,'ボールペンの線くらい'],[3,'鉛筆の芯（約2mm）くらい'],[8,'鉛筆の軸（約7mm）くらい'],[1e9,'太字マーカーくらい']];
 const GR=[[.3,'きめ細かい紙目'],[.6,'画用紙くらいの紙目（目安）'],[1,'やや粗い紙目'],[1e9,'実物より粗い紙目（拡大された紙目）']];
-function note(){const p=AL.ppm,cm=n=>(n/p/10).toFixed(1),mm=n=>(n/p).toFixed(1);
- $('scale').innerHTML=`<div><b>いまの設定：1mm＝${p}px（約${Math.round(p*25.4)}dpi）</b></div>`+
- `<div>絵の大きさ：約${cm(W)}cm角（${ref(W/p/10,SZ)}）</div>`+
- `<div>いまの太さ設定：約${mm(P.size)}mm（${ref(P.size/p,TH)}）</div>`+
- `<div>紙目の大きさ：約${mm(AL.grain)}mm（${ref(AL.grain/p,GR)}）</div>`+
+function note(){const p=W/AL.paperMM,cm=n=>(n/p/10).toFixed(1),mm=n=>(n/p).toFixed(1);
+ $('scale').innerHTML=`<div><b>いまの設定：1mm＝${p.toFixed(2)}px（約${Math.round(p*25.4)}dpi）</b></div>`+
+ `<div>仮想紙（短辺基準・正方形実験）：約${cm(W)}cm角（${ref(W/p/10,SZ)}）</div>`+
+ `<div>いまの太さ設定：約${P.size}mm（${ref(P.size,TH)}）</div>`+
+ `<div>紙目の大きさ：約${AL.grain}mm（${ref(AL.grain,GR)}）</div>`+
  '<table><tr><th>解像度</th><th>絵の大きさ</th><th>目安</th></tr>'+[128,256,384,512,768,1024,2048].map(n=>`<tr><td>${n}</td><td>${cm(n)}cm角</td><td style="text-align:left">${ref(n/p/10,SZ)}</td></tr>`).join('')+'</table>'+
  '<div>※絵の大きさは正方形の一辺で比べています（切手2.5×3cm、名刺5.5×9.1cm、L判8.9×12.7cm、葉書10×14.8cm、A4 21×29.7cm、A3 29.7×42cm、A2 42×59.4cm、A1 59.4×84.1cm）。実際のコンテ画はA4〜A3が多いと思われます（一般的な目安）。解像度2048は表示のみの参考値です。太さと紙目の目安は概算です。</div>'}
 function rebuild(){S=renderLog(W,AL,log);dirty();report(S,$('st'));note()}
@@ -130,16 +130,16 @@ let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>report(S,$('st')),2
 function mk(par,def,obj,fn){const[k,l,mn,mx,st]=def,r=document.createElement('div');r.className='row';
  r.innerHTML=`<span class="l">${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}"><b></b>`;const i=r.children[1],o=r.children[2];
  const sync=()=>{i.value=obj[k];o.textContent=obj[k]};sync();i.oninput=()=>{obj[k]=+i.value;o.textContent=i.value;fn&&fn()};par.append(r);syncs.push(sync)}
-[['size','太さ(px)',1,80,1],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['move','移動量(擦筆)',.2,4,.1]].forEach(d=>mk($('sl'),d,P,note));
-[['mix','B3の確率混合比',0,1,.01],['grain','紙目の大きさ',1,10,.5],['pseed','紙目シード',1,99,1]].forEach(d=>mk($('asl'),d,AL,rebuild));
-mk($('asl'),['ppm','1mmあたりのpx',1,20,.1],AL,note);
-for(const t in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[t][0];b.dataset.t=t;b.onclick=()=>{tool=t;Object.assign(P,TOOLS[t][1]);syncs.forEach(f=>f());mark()};$('tools').append(b)}
+[['size','画材サイズ(mm)',.5,60,.5],['angle','側面の方向(°)',-90,90,5],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['move','移動量(擦筆)',.2,4,.1]].forEach(d=>mk($('sl'),d,P,note));
+[['mix','B3の確率混合比',0,1,.01],['grain','紙目(mm)',.2,4,.1],['pseed','紙目シード',1,99,1]].forEach(d=>mk($('asl'),d,AL,rebuild));
+$('paperSize').onchange=e=>{AL.paperMM=+e.target.value;rebuild()};$('vm').value=vm;
+for(const t in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[t][0];b.dataset.t=t;b.onclick=()=>{tool=t;Object.assign(P,TOOLS[t][1]);syncs.forEach(f=>f());mark();note()};$('tools').append(b)}
 const mark=()=>[...$('tools').children].forEach(b=>b.classList.toggle('on',b.dataset.t===tool));mark();
 [128,256,384,512,768,1024].forEach(n=>$('res').add(new Option(n+'×'+n,n,0,n===W)));
 $('res').onchange=e=>{W=+e.target.value;rebuild()};$('meth').onchange=e=>{AL.method=e.target.value;rebuild()};$('vm').onchange=e=>{vm=e.target.value;dirty()};
 const cv=$('cv');
 function add(e){const r=cv.getBoundingClientRect(),p=e.pointerType==='mouse'?1:(e.pressure||.5),q={x:Math.round((e.clientX-r.left)/r.width*W*10)/10,y:Math.round((e.clientY-r.top)/r.height*W*10)/10,p:Math.round(p*100)/100};cur.pts.push(q);R.add(q);dirty()}
-cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur={tool,w:W,seed:1+Math.floor(Math.random()*1e6),p:{...P},pts:[]};R=runner(S,cur,1);add(e)};
+cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur={tool,w:W,paperMM:AL.paperMM,seed:1+Math.floor(Math.random()*1e6),p:{...P,size:Math.max(1,P.size*W/AL.paperMM)},pts:[]};R=runner(S,cur,1);add(e)};
 cv.onpointermove=e=>{if(cur)for(const v of(e.getCoalescedEvents?e.getCoalescedEvents():[e]))add(v)};
 cv.onpointerup=cv.onpointercancel=()=>{if(!cur)return;R.end();log.push(cur);redo=[];cur=null;dirty();later()};
 const undo=()=>{if(log.length){redo.push(log.pop());rebuild()}},rdo=()=>{if(redo.length){log.push(redo.pop());rebuild()}};
@@ -151,7 +151,7 @@ $('cmpb').onclick=async()=>{const box=$('cmp');box.innerHTML='';for(const m of['
  results.push({t:new Date().toISOString(),W,strokes:log.length,alg:{...AL,method:m},rows});if(results.length>60)results.shift()}};
 const pack=()=>JSON.stringify({v:1,alg:AL,W,P,tool,log,results,memo:$('memo').value});
 function unpack(j){const o=JSON.parse(j);Object.assign(AL,o.alg);W=o.W;Object.assign(P,o.P);tool=o.tool;log=o.log||[];results=o.results||[];$('memo').value=o.memo||'';redo=[];
- $('meth').value=AL.method;$('res').value=W;syncs.forEach(f=>f());mark();rebuild()}
+ $('meth').value=AL.method;$('res').value=W;$('paperSize').value=AL.paperMM;syncs.forEach(f=>f());mark();rebuild()}
 $('sv').onclick=()=>{try{localStorage.setItem('conteLab',pack());$('io').value='ブラウザに保存しました'}catch(e){$('io').value='保存できませんでした：'+e.message}};
 $('ld').onclick=()=>{try{const j=localStorage.getItem('conteLab');j?unpack(j):$('io').value='保存データがありません'}catch(e){$('io').value='読込できませんでした'}};
 $('ex').onclick=()=>{$('io').value=pack();$('io').select()};
