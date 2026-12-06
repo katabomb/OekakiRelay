@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>コンテ描画技法実験室 v2.16d</title>
+<title>コンテ描画技法実験室 v2.16e</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -34,7 +34,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 @media(max-width:700px){#app{display:flex;flex-direction:column}#main,#ctl,#right{width:100%;box-sizing:border-box}#main{order:-1}#view{max-height:none}#zoomrow .row{gap:4px}#zoomrow input{max-width:none}}
 @media(min-width:1100px){#app{grid-template-columns:260px minmax(0,var(--draw-width, 512px)) 280px;justify-content:start}#main{width:100%}}
 </style></head><body><div id="app"><div id="ctl">
-<h3>コンテ描画技法実験室 v2.16d</h3>
+<h3>コンテ描画技法実験室 v2.16e</h3>
 
 <div class="row"><span class="l">側面・端面の重ね塗り</span><select id="sideTrial"><option value="0">従来</option><option value="1">改良・弱</option><option value="2" selected>改良・強</option></select></div>
 <div class="row"><span class="l">曲線補正</span><select id="smoothLevel"><option value="0">なし</option><option value="1">弱</option><option value="2" selected>中</option><option value="3">強</option></select></div><div class="row"><span class="l">練り消し</span><select id="kneadTrial"><option value="0">従来</option><option value="1" selected>改良・弱</option><option value="2">改良・強</option></select></div>
@@ -135,8 +135,8 @@ function rawRunner(S,st,s){let last=null,carry=0,sx=0,sy=0,pts=0;const sz=st.p.s
 // Smooth only newly recorded tip/face strokes; old logs retain their original rendering.
 function runner(S,st,s){
  const r=rawRunner(S,st,s);
- if(st.p.curveVersion===3&&['tip','face'].includes(st.tool)&&(st.p.smoothLevel??2)>0){
-  const h=[0,3,7,13][st.p.smoothLevel??2]/s, step=h/3;
+ if((st.p.curveVersion===3||st.p.curveVersion===4)&&['tip','face'].includes(st.tool)&&(st.p.smoothLevel??2)>0){
+  const h=(st.p.curveVersion===4?[0,12,24,48]:[0,3,7,13])[st.p.smoothLevel??2]/s, step=h/3;
   let points=[], lengths=[], total=0, next=0, started=false;
   function at(t){t=Math.max(0,Math.min(total,t));let lo=0,hi=lengths.length-1;while(lo<hi){const m=(lo+hi)>>1;if(lengths[m]<t)lo=m+1;else hi=m}if(!lo)return points[0];const a=points[lo-1],b=points[lo],f=(t-lengths[lo-1])/(lengths[lo]-lengths[lo-1]||1);return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,p:a.p+(b.p-a.p)*f}}
   function emit(t){const c=at(t),w=Math.min(h,t,total-t);if(w<.001){r.add(c);return}let x=0,y=0,z=0;for(let i=-4;i<=4;i++){const k=5-Math.abs(i),a=at(t+w*i/4);x+=a.x*k;y+=a.y*k;z+=k}r.add({x:x/z,y:y/z,p:c.p})}
@@ -222,7 +222,7 @@ function track(e){const r=cv.getBoundingClientRect();const q={x:e.clientX-r.left
 cv.onpointerleave=()=>{hover=null;updateFootprint()};
 
 function add(e){const r=cv.getBoundingClientRect(),p=e.pointerType==='mouse'?1:(e.pressure||.5),q={x:Math.round((e.clientX-r.left)/r.width*W*10)/10,y:Math.round((e.clientY-r.top)/r.height*W*10)/10,p:Math.round(p*100)/100};cur.pts.push(q);R.add(q);dirty()}
-cv.onpointerdown=e=>{track(e);e.preventDefault();cv.setPointerCapture(e.pointerId);cur={tool,w:W,paperMM:AL.paperMM,seed:1+Math.floor(Math.random()*1e6),p:{...P,sideTrial:+$('sideTrial').value,kneadTrial:+$('kneadTrial').value,engine:2,curveVersion:3,smoothLevel:+$('smoothLevel').value,smoothPath:true,fixedAngle:false,sideWidth:true,size:Math.max(1,P.size*W/AL.paperMM)},pts:[]};R=runner(S,cur,1);add(e)};
+cv.onpointerdown=e=>{track(e);e.preventDefault();cv.setPointerCapture(e.pointerId);cur={tool,w:W,paperMM:AL.paperMM,seed:1+Math.floor(Math.random()*1e6),p:{...P,sideTrial:+$('sideTrial').value,kneadTrial:+$('kneadTrial').value,engine:2,curveVersion:4,smoothLevel:+$('smoothLevel').value,smoothPath:true,fixedAngle:false,sideWidth:true,size:Math.max(1,P.size*W/AL.paperMM)},pts:[]};R=runner(S,cur,1);add(e)};
 cv.onpointermove=e=>{track(e);if(cur){const es=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const v of(es.length?es:[e]))add(v)}};
 cv.onpointerup=cv.onpointercancel=()=>{if(!cur)return;R.end();log.push(cur);redo=[];cur=null;dirty();later()};
 const undo=()=>{if(log.length){redo.push(log.pop());rebuild()}},rdo=()=>{if(redo.length){log.push(redo.pop());rebuild()}};
