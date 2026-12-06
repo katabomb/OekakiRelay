@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>コンテ画符号化実験室</title>
+<title>ConteLab 縮小・復元・符号化実験室</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;--ok:#1a7f37;--ng:#c62828;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8;--ok:#5fd68a;--ng:#ff8a80}}
@@ -19,7 +19,7 @@ canvas{image-rendering:pixelated;max-width:100%;border:1px solid var(--bd);backg
 .tw{overflow-x:auto}table{border-collapse:collapse;margin:4px 0;white-space:nowrap}td,th{border:1px solid var(--bd);padding:1px 6px;text-align:right}td:first-child{text-align:left}
 .ok{color:var(--ok)}.ng{color:var(--ng)}.best td{font-weight:700}.note{color:var(--mut);font-size:11px}#msg{min-height:1.5em}
 </style></head><body><div id="app">
-<div id="ctl" class="p"><h3>コンテ画符号化実験室</h3>
+<div id="ctl" class="p"><h3>縮小・復元・符号化実験室</h3><div class="row"><button id="relayRun" class="go">512→256→512 比較</button></div><div class="note">512×512の原画を選択して実行．下の既存符号化機能も利用できます．</div>
 <h4>入力画像</h4>
 <div class="row"><input type="file" id="file" accept="image/*"></div>
 <div class="row"><span class="l">切り抜き</span><select id="cs"><option value="0">全体</option><option value="256">256</option><option value="384">384</option><option value="512">512</option></select>
@@ -43,7 +43,7 @@ x<input type="number" id="cx" value="0" min="0">y<input type="number" id="cy" va
 <textarea id="io" rows="4" placeholder="ここに作品コード(Base64URL)を貼って「デコード」"></textarea>
 <div class="row"><button id="out">出力</button><button id="dec">デコード</button></div>
 </div>
-<div id="main"><div class="p"><div id="info" class="note">PNG画像を選ぶか、合成画像を生成してください。</div><canvas id="cv" width="8" height="8"></canvas></div>
+<div id="main"><div class="p" id="relayPanel"><h3>縮小・復元比較</h3><div id="relayStatus" aria-live="polite"></div><div id="relayViews" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"></div><div id="relayStats"></div><div class="row"><button id="relaySave" disabled>256 PNG保存</button><button id="relayRestore" disabled>復元PNG保存</button><button id="relayCopy" disabled>作品コードをコピー</button></div><textarea id="relayCode" rows="3" placeholder="256作品コードを貼り付け"></textarea><button id="relayDecode">コードから復元</button></div><div class="p"><div id="info" class="note">PNG画像を選ぶか、合成画像を生成してください。</div><canvas id="cv" width="8" height="8"></canvas></div>
 <div class="p"><div id="msg"></div><div class="tw"><table id="tb"></table></div><div id="worst" class="note"></div>
 <div class="note">全方式とも実際に符号化し、実験用コンテナ（版0・確定形式ではない）から復号して元の1bitと照合しています。「推定」列は理想符号長（参考）です。時間はこの端末・ブラウザでの実測値です。</div></div>
 <div class="p"><div class="note">記録</div><textarea id="log" rows="4" readonly></textarea></div></div></div>
@@ -69,7 +69,7 @@ function paper(W,H,g,sd){const n=W*H,v=new Float32Array(n);
 const paperQ=(W,H,g10,sd,pm)=>{const T=paper(W,H,Math.max(.65,(g10/10)*W/pm),sd),q=new Uint8Array(W*H);for(let i=0;i<q.length;i++)q[i]=Math.min(7,(T[i]*8)|0);return q};
 // 文脈予測＋2値算術符号（12bit確率・32bitレンジ、符号化と復号は同一関数）
 const OFF=[[-1,0],[-2,0],[-3,0],[-4,0],[-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],[-1,-2]];
-function cmRun(W,H,tq,bits,inp){const PW=W+8,P=new Uint8Array(PW*(H+2)),d=OFF.map(([x,y])=>y*PW+x),nc=tq?8192:1024,n0=new Uint16Array(nc),n1=new Uint16Array(nc),enc=!!bits,out=[],res=new Uint8Array(W*H);
+function cmRun(W,H,tq,bits,inp){const PW=W+8,P=new Uint8Array(PW*(H+2)),d=OFF.map(([x,y])=>y*PW+x),nc=tq?8192:1024,n0=new Uint32Array(nc),n1=new Uint32Array(nc),enc=!!bits,out=[],res=new Uint8Array(W*H);
  let x1=0,x2=0xffffffff,x=0,ip=0,cost=0;if(!enc)for(let k=0;k<4;k++)x=((x<<8)|(inp[ip++]||0))>>>0;
  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const pi=(y+2)*PW+xx+4,j=y*W+xx;let c=0;for(let k=0;k<10;k++)c|=P[pi+d[k]]<<k;if(tq)c|=tq[j]<<10;
   let p=Math.round((n1[c]+.4)/(n0[c]+n1[c]+.8)*4096);p=p<1?1:p>4095?4095:p;
@@ -145,4 +145,24 @@ $('out').onclick=()=>{const s=bestStr();$('io').value=s||'先に実行してく�
 $('dec').onclick=async()=>{const o=await tryDec($('io').value,'貼り付け');if(o){src={W:o.W,H:o.H,b:o.b,name:'デコード結果'};$('cs').value=0;cur={W:o.W,H:o.H,b:o.b};rows=[];conts={};best=null;$('tb').innerHTML='';draw()}};
 $('rec').onclick=()=>{if(!rows.length)return;for(const r of rows)if(!r.err)recs.push([src.name,cur.W,cur.H,r.name,r.body,r.total,(r.body*8/(cur.W*cur.H)).toFixed(4),r.chars,r.est==null?'':Math.round(r.est)+16,r.te.toFixed(1),r.td.toFixed(1),r.ok?1:0].join(','));$('log').value=recs.length+'行記録'};
 $('csv').onclick=()=>{$('log').value='画像,幅,高さ,方式,本体B,総B,bit/画素,URL長,推定B,符号化ms,復号ms,可逆\n'+recs.join('\n');$('log').select()};
+
+const hexCache={};
+function hexPaper(W){if(hexCache[W])return hexCache[W];const tile=[];for(let y=0;y<6;y++)for(let x=0;x<2;x++){let best=10;for(let j=-2;j<=4;j++)for(let k=-2;k<=3;k++){let u=Math.abs((x+.31-(k+(j%2)*.5)*2)/2),v=Math.abs((y+.27-j*3)/4);best=Math.min(best,Math.max(2*u,u+2*v))}tile.push({i:y*2+x,q:Math.max(0,1-best)})}tile.sort((a,b)=>a.q-b.q||a.i-b.i);const t=new Float32Array(12);tile.forEach((v,i)=>t[v.i]=(i+.5)/12);return hexCache[W]=Float32Array.from({length:W*W},(_,i)=>t[(Math.floor(i/W)%6)*2+i%W%2])}
+const rank=Array.from(hexPaper(512).slice(0,512*6));
+const reps=[[0,2,6,10],[5,9,11,7],[3,4,8,1]];
+const N=256,W=512;
+const phases=Array.from({length:3},(_,y)=>[0,1,2,3].map(i=>{const dx=i%2,dy=i>>1;return Math.floor(rank[(2*y+dy)*W+dx]*12)}));
+const sel=(x,y)=>reps[y%3][x%4];
+function shrink(b){const s=new Uint8Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=phases[y%3].indexOf(sel(x,y));s[y*N+x]=b[(2*y+(i>>1))*W+2*x+i%2]}return s}
+function restore(s){const b=new Uint8Array(W*W);for(let y=0;y<N;y++)for(let x=0;x<N;x++){let best=Infinity,lo=0,hi=0;const t=sel(x,y),v=s[y*N+x];for(let k=0;k<=12;k++){if(+(k>t)!==v)continue;let loss=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=N||yy>=N)continue;loss+=(+(k>sel(xx,yy))!==s[yy*N+xx])*(dx&&dy?Math.SQRT1_2:1)}if(loss<best-1e-9){best=loss;lo=hi=k}else if(Math.abs(loss-best)<1e-9)hi=k}let uniform=true;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<N&&yy<N&&s[yy*N+xx]!==v)uniform=false}const k=uniform?(v?12:0):(lo+hi)/2;for(let i=0;i<4;i++)b[(2*y+(i>>1))*W+2*x+i%2]=+(phases[y%3][i]<k)}return b}
+function deltaCommit(s,before,after){const out=s.slice(),d=shrink(after);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=2*y*W+2*x;if([i,i+1,i+W,i+W+1].some(j=>before[j]!==after[j]))out[y*N+x]=d[y*N+x]}return out}
+const diff=(a,b)=>a.reduce((n,v,i)=>n+(v!==b[i]),0);
+let lastS,lastR;
+function view(label,b,w,other){const div=document.createElement('div'),c=document.createElement('canvas');div.textContent=label;c.width=c.height=w;c.style.width='100%';c.style.maxWidth='512px';const ctx=c.getContext('2d'),im=ctx.createImageData(w,w);for(let i=0;i<b.length;i++){const v=b[i]?0:255;im.data.set(other&&b[i]!==other[i]?[220,45,45,255]:[v,v,v,255],4*i)}ctx.putImageData(im,0,0);div.append(c);$('relayViews').append(div);return c}
+async function encodeBest(b,w){const im={W:w,H:w,b},p=pp();let best=null;for(const id of [0,1,2]){try{const e=await encodeBody(id,im,p),u=build(id,im,e.body,p),d=await parse(u);if(diff(b,d.b)===0&&(!best||u.length<best.u.length))best={id,u}}catch(e){console.warn(e)}}if(!best)throw Error('符号化失敗');return best}
+async function showRelay(s,original){lastS=s;lastR=restore(s);$('relayViews').replaceChildren();if(original)view('原画 512',original,W);view('保存画像 256（拡大表示）',s,N);view('復元 512',lastR,W);if(original)view('差分（赤）',original,W,lastR);let q=s;for(let i=0;i<10;i++)q=shrink(restore(q));const changed=diff(s,q),unchanged=diff(s,deltaCommit(s,lastR,lastR));const e=await encodeBest(s,N);$('relayCode').value=b64e(e.u);let text=`256保存：${MODES[e.id].name} / ${e.u.length} B / URL ${chars(e.u)}字\n10回往復：保存画素変化 ${changed} / 未編集差分コミット ${unchanged}`;if(original){const f=await encodeBest(original,W);text+=`\n512直接：${MODES[f.id].name} / ${f.u.length} B / URL ${chars(f.u)}字\n原画との画素不一致 ${(100*diff(original,lastR)/original.length).toFixed(2)}%`} $('relayStats').textContent=text;$('relayStats').style.whiteSpace='pre-wrap';for(const id of ['relaySave','relayRestore','relayCopy'])$(id).disabled=false;}
+$('relayRun').onclick=async()=>{try{if(!src||src.W!==512||src.H!==512)throw Error('512×512画像を選択してください');$('relayStatus').textContent='計算中';await showRelay(shrink(src.b),src.b);$('relayStatus').textContent='完了'}catch(e){$('relayStatus').textContent=e.message}};
+$('relayDecode').onclick=async()=>{try{const o=await parse(b64d($('relayCode').value));if(o.W!==256||o.H!==256)throw Error('256×256のコードが必要です');await showRelay(o.b,null);$('relayStatus').textContent='復元完了'}catch(e){$('relayStatus').textContent=e.message}};
+function saveRelay(b,w){const c=document.createElement('canvas');c.width=c.height=w;const ctx=c.getContext('2d'),im=ctx.createImageData(w,w);for(let i=0;i<b.length;i++){const v=b[i]?0:255;im.data.set([v,v,v,255],4*i)}ctx.putImageData(im,0,0);c.toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Conte_${w}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)})}
+$('relaySave').onclick=()=>saveRelay(lastS,N);$('relayRestore').onclick=()=>saveRelay(lastR,W);$('relayCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('relayCode').value);$('relayStatus').textContent='コピー完了'}catch(e){$('relayCode').select();$('relayStatus').textContent='選択したコードを手動でコピーしてください'}};
 </script></body></html>
