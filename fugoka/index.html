@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ConteLab 縮小・復元・符号化実験室</title>
+<title>ConteLab 縮小・復元・符号化実験室 v4</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;--ok:#1a7f37;--ng:#c62828;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8;--ok:#5fd68a;--ng:#ff8a80}}
@@ -22,6 +22,7 @@ canvas{image-rendering:pixelated;max-width:100%;border:1px solid var(--bd);backg
 <div id="ctl" class="p"><h3>縮小・復元・符号化実験室</h3><div class="row"><button id="relayRun" class="go">512→256→512 比較</button></div><div class="note">512×512の原画を選択して実行．下の既存符号化機能も利用できます．</div>
 <h4>入力画像</h4>
 <div class="row"><input type="file" id="file" accept="image/*"></div>
+<div class="row"><span class="l">画像変換</span><select id="importMode"><option value="auto">自動判定（B5紙目）</option><option value="b5">B5紙目による階調変換</option><option value="binary">単純二値化</option></select></div><div class="row"><span class="l">紙目のランダム性</span><input id="importRandom" type="range" min="0" max="100" step="1" value="40"><span id="importRandomValue">40%</span></div><div class="note" id="importInfo">白黒画像は維持，中間調は紙目で表現します．</div>
 <div class="row"><span class="l">切り抜き</span><select id="cs"><option value="0">全体</option><option value="256">256</option><option value="384">384</option><option value="512">512</option></select>
 x<input type="number" id="cx" value="0" min="0">y<input type="number" id="cy" value="0" min="0"></div>
 <div class="note">切り抜きは解像度別の代理測定です（その解像度で描いた絵ではありません）。</div>
@@ -116,11 +117,18 @@ function applyCrop(){if(!src)return;const s=+$('cs').value;if(!s||s>=Math.min(sr
   for(let y=0;y<s;y++)for(let x=0;x<s;x++)b[y*s+x]=src.b[(y0+y)*src.W+x0+x];cur={W:s,H:s,b}}
  rows=[];conts={};best=null;$('tb').innerHTML='';$('msg').textContent='';draw()}
 function setSrc(W,H,b,name){src={W,H,b,name};applyCrop()}
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
- const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0);const d=x.getImageData(0,0,c.width,c.height).data,b=new Uint8Array(c.width*c.height);
- for(let i=0;i<b.length;i++)b[i]=(0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2])<128?1:0;setSrc(c.width,c.height,b,f.name)}catch(err){$('msg').textContent='画像を読めませんでした：'+err.message}};
+let imported=null;
+function convertInput(d,w,h,mode,randomness=0.4){const b=new Uint8Array(w*h);let binary=true;for(let i=0;i<b.length;i++){const j=i*4;if(!((d[j]===0||d[j]===255)&&d[j]===d[j+1]&&d[j]===d[j+2])){binary=false;break}}
+ const useB5=!binary&&(mode==='b5'||mode==='auto'),T=hexPaper(512);
+ let seed=12345;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
+ for(let i=0;i<b.length;i++){const j=i*4,L=.299*d[j]+.587*d[j+1]+.114*d[j+2];b[i]=useB5?+(1-L/255>((1-randomness)*T[(Math.floor(i/w)%6)*512+(i%w)%2]+randomness*rnd())):+(L<128)}return {b,useB5,binary};}
+function applyImport(){if(!imported)return;const {d,w,h,name}=imported,r=convertInput(d,w,h,$('importMode').value,+$('importRandom').value/100);setSrc(w,h,r.b,name);$('importInfo').textContent=r.useB5?'B5紙目で階調変換しました':r.binary?'白黒画像をそのまま読み込みました':'単純二値化しました';$('relayViews').replaceChildren();$('relayStats').textContent='';$('relayCode').value='';$('relayStatus').textContent='比較ボタンで再計算してください';lastS=lastR=null;for(const id of ['relaySave','relayRestore','relayCopy'])$(id).disabled=true;}
+$('importMode').onchange=applyImport;
+$('importRandom').oninput=()=>{$('importRandomValue').textContent=$('importRandom').value+'%';};
+$('importRandom').onchange=applyImport;
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const bm=await createImageBitmap(f),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0);imported={d:x.getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height,name:f.name};bm.close();applyImport()}catch(err){$('msg').textContent='画像を読めませんでした：'+err.message}};
 $('cs').onchange=$('cx').onchange=$('cy').onchange=applyCrop;$('fix').onchange=()=>cur&&draw();
-$('gb').onclick=()=>{const n=+$('gs').value,k=$('gk').value,b=new Uint8Array(n*n);let a=12345;const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+$('gb').onclick=()=>{imported=null;const n=+$('gs').value,k=$('gk').value,b=new Uint8Array(n*n);let a=12345;const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
  const T=(k==='b2'||k==='s2')?paper(n,n,Math.max(.65,1.5*n/210),7):null;
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x,L=Math.min(1,Math.max(0,.1+.7*Math.exp(-(Math.pow((x-n/2)/(.29*n),2)+Math.pow((y-n/2)/(.35*n),2)))));
   b[i]=k==='white'?0:k==='r50'?(rnd()<.5?1:0):k==='r35'?(rnd()<.354?1:0):k==='b2'?(.354>T[i]?1:0):k==='s1'?(rnd()<L?1:0):(L>T[i]?1:0)}
@@ -142,7 +150,7 @@ async function tryDec(s,label){try{const o=await parse(b64d(s));$('msg').textCon
 $('cut').onclick=()=>{const s=bestStr();if(s)tryDec(s.slice(0,-1),'末尾1字を切断')};
 $('flip').onclick=()=>{const s=bestStr();if(!s)return;const i=s.length>>1,c=s[i]==='A'?'B':'A';tryDec(s.slice(0,i)+c+s.slice(i+1),'中央の1字を改変')};
 $('out').onclick=()=>{const s=bestStr();$('io').value=s||'先に実行してください'};
-$('dec').onclick=async()=>{const o=await tryDec($('io').value,'貼り付け');if(o){src={W:o.W,H:o.H,b:o.b,name:'デコード結果'};$('cs').value=0;cur={W:o.W,H:o.H,b:o.b};rows=[];conts={};best=null;$('tb').innerHTML='';draw()}};
+$('dec').onclick=async()=>{const o=await tryDec($('io').value,'貼り付け');if(o){imported=null;src={W:o.W,H:o.H,b:o.b,name:'デコード結果'};$('cs').value=0;cur={W:o.W,H:o.H,b:o.b};rows=[];conts={};best=null;$('tb').innerHTML='';draw()}};
 $('rec').onclick=()=>{if(!rows.length)return;for(const r of rows)if(!r.err)recs.push([src.name,cur.W,cur.H,r.name,r.body,r.total,(r.body*8/(cur.W*cur.H)).toFixed(4),r.chars,r.est==null?'':Math.round(r.est)+16,r.te.toFixed(1),r.td.toFixed(1),r.ok?1:0].join(','));$('log').value=recs.length+'行記録'};
 $('csv').onclick=()=>{$('log').value='画像,幅,高さ,方式,本体B,総B,bit/画素,URL長,推定B,符号化ms,復号ms,可逆\n'+recs.join('\n');$('log').select()};
 
