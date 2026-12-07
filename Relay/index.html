@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>お絵かきリレー v0.2</title>
+<title>お絵かきリレー v0.3</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -34,7 +34,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 @media(max-width:700px){#app{display:flex;flex-direction:column}#main,#ctl,#right{width:100%;box-sizing:border-box}#main{order:-1}#view{max-height:none}#zoomrow .row{gap:4px}#zoomrow input{max-width:none}}
 @media(min-width:1100px){#app{grid-template-columns:260px minmax(0,var(--draw-width, 512px)) 280px;justify-content:start}#main{width:100%}}
 </style></head><body><header class="brand">お絵かきリレー <small>Oekaki Relay · PlayRelay</small></header><section id="gallery"><div class="frame"><div class="mat"><canvas id="art" width="508" height="508"></canvas></div></div><h1 id="artName">無題</h1><p id="artGen">第1世代</p><p id="galleryStatus" role="status"></p><div class="intro"><h3>お絵かきリレーとは</h3><p>前の人の絵に自由に描き加え，次の人へ渡すお絵かき遊びです．コンテの角・側面・端面，擦筆や練り消しなどを使って描き，次世代のURLをメールやSNSで共有しましょう．登録は不要です．</p><button id="startEdit" class="primary">この作品に描き加える</button> <button id="gallerySave">PNG画像で保存</button><details><summary>技術の豆知識 ― 絵はどこに保存されている？</summary><p>512×512画素の白黒1bit画像を，六角紙目の規則性を利用して256×256画素に縮小します．読み込み時に周囲の画素から濃淡を推定して復元します．縮小・復元は完全な可逆変換ではありませんが，未編集部分の保存データを維持するため，繰り返しの変換による劣化を防ぎます．</p><p>無圧縮・Deflate・文脈予測＋算術符号のうち，利用可能な方式で最短のデータを選び，URLに格納します．作品保存用サーバーは不要です．</p><a href="ConteLab_圧縮と復元の仕組み.pdf" target="_blank" rel="noopener">詳しい技術解説（PDF）</a></details></div></section><div id="app" hidden><div id="ctl">
-<h3>お絵かきリレー v0.2</h3>
+
 
 <div class="row"><span class="l">側面・端面の重ね塗り</span><select id="sideTrial"><option value="0">従来</option><option value="1">改良・弱</option><option value="2" selected>改良・強</option></select></div>
 <div class="row"><span class="l">曲線補正</span><select id="smoothLevel"><option value="0">なし</option><option value="1">弱</option><option value="2" selected>中</option><option value="3">強</option></select></div><div class="row"><span class="l">練り消し</span><select id="kneadTrial"><option value="0">従来</option><option value="1" selected>改良・弱</option><option value="2">改良・強</option></select></div>
@@ -51,6 +51,19 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 <div class="note">容量は推定値を含みます。圧縮率は仮定せず、すべて実測・推定で表示します。「紙目文脈」は復号側が同じ紙目を再生成できる前提の推定です。</div></section></aside><div id="cmp"></div></div>
 <style>#meth,#res,#asl,#scale,#ramp,#cmpb,#cmp,#fs,#fl,#ex,#im,#io,#memo,#statsPanel{display:none!important} #ctl .note,#right section:last-child{display:none} #ctl .row:has(#meth),#ctl .row:has(#res){display:none} #relayUrl{overflow-wrap:anywhere}</style><style>
 [hidden]{display:none!important}.brand{text-align:center;padding:18px;font-size:22px;font-weight:bold;letter-spacing:.08em}.brand small{display:block;font-size:11px;color:var(--mut);font-weight:normal}.frame{width:min(508px,calc(100% - 56px));margin:auto;padding:12px;background:repeating-linear-gradient(97deg,#59412d,#765638 3px,#60452f 8px,#896747 12px);box-shadow:0 5px 16px #0004,inset 0 0 0 2px #a18360;border:3px solid #473321}.mat{padding:8px;background:#e8e0cf;box-shadow:inset 0 1px 5px #0005}#art{width:100%;height:auto;image-rendering:auto;touch-action:auto}#gallery{text-align:center;padding:8px 12px 28px}#artName{font:500 26px/1.4 "Yu Mincho",serif;margin:18px 0 2px;overflow-wrap:anywhere}#artGen{color:var(--mut);letter-spacing:.12em;margin:0 0 18px}.intro{max-width:520px;margin:auto;text-align:left;line-height:1.8}.intro details{margin-top:24px;border-top:1px solid var(--bd);padding-top:12px}.primary{background:var(--ac);color:var(--bg);padding:10px 16px}button{cursor:pointer;min-height:32px}button:disabled{opacity:.5}#ctl .row:has(#sideTrial),#ctl .row:has(#kneadTrial),#ctl .row:has(#paperSize){display:none}#main{display:flex;flex-direction:column}#relayStatus{white-space:pre-wrap;overflow-wrap:anywhere}#pngPreview{max-width:100%;height:auto;display:block;margin:auto}#saveDialog{max-width:min(90vw,550px);max-height:90vh;overflow:auto;background:var(--pn);color:var(--fg);border:1px solid var(--bd);border-radius:8px}#cv{image-rendering:auto}@media(max-width:700px){#drawbar{order:2;margin-top:6px}#zoomrow{order:3}#view{order:1}#drawbar button{min-height:44px}}
+
+@media(min-width:701px){
+body.editing .brand{display:none}
+.brand{padding:8px}
+#gallery{padding:4px 12px 8px}
+#artName{margin:8px 0 0;font-size:23px}
+#artGen{margin:0 0 6px}
+#galleryStatus:empty{display:none}
+.intro{line-height:1.5}.intro p{margin:4px 0 8px}.intro h3{margin:0 0 4px}
+.intro details{margin-top:8px;padding-top:6px}
+.frame{width:min(508px,calc(100% - 56px),var(--gallery-size,340px))}
+#ctl #drawbar{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--bd)}
+}
 </style><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
 const $=i=>document.getElementById(i);
 const TOOLS={tip:['角',{size:2.4,density:.8,hard:.6}],face:['端面',{size:7,density:.65,hard:.6}],side:['側面',{size:30,density:.5,streak:.5}],smudge:['擦筆',{size:10,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:10,density:.25,hard:.3}],erase:['消しゴム',{size:5,density:1,hard:.6}]};
@@ -255,8 +268,11 @@ let autoFit=true;
 function setZoom(percent){$('vm').value=percent;vm=String(percent/100);$('vmLabel').textContent=percent+'%';updateDrawWidth();dirty();updateViewLimit()}
 function updateDrawWidth(){const a=$('app');a.style.setProperty('--draw-width',Math.min(Math.max(320,Math.round(W*Number(vm))+2),Math.max(0,a.clientWidth-16-260-280-16))+'px')}
 function updateViewLimit(){const v=$('view');v.style.maxHeight=Math.max(80,window.innerHeight-v.getBoundingClientRect().top-8)+'px'}
-function fitCanvas(){const v=$('view'),m=$('main');const wide=window.matchMedia('(min-width:1100px)').matches;const maxWidth=wide?$('app').clientWidth-16-260-280-16:m.clientWidth;const avail=Math.min(maxWidth-2,window.innerHeight-v.getBoundingClientRect().top-10);const percent=Math.max(25,Math.min(400,Math.floor(avail/W*20)*5));setZoom(percent)}
-$('fit').onclick=()=>{autoFit=true;fitCanvas()};window.addEventListener('resize',()=>{if(autoFit)fitCanvas();else {updateDrawWidth();updateViewLimit()}});
+const desktop=window.matchMedia('(min-width:701px)');
+function placeTools(){const bar=$('drawbar'),parent=desktop.matches?$('ctl'):$('main');if(bar.parentElement!==parent){if(desktop.matches)parent.append(bar);else parent.insertBefore(bar,$('zoomrow'))}}
+function fitGallery(){if(!desktop.matches||$('gallery').hidden)return;const f=document.querySelector('.frame'),d=document.querySelector('.intro details summary');const bottom=d.getBoundingClientRect().bottom;const width=f.getBoundingClientRect().width-30;const target=Math.max(120,Math.min(508,Math.floor(width+window.innerHeight-bottom-12)));f.style.setProperty('--gallery-size',target+'px')}
+function fitCanvas(){if($('app').hidden)return;placeTools();const v=$('view'),m=$('main');const wide=window.matchMedia('(min-width:1100px)').matches;const maxWidth=wide?$('app').clientWidth-16-260-280-16:m.clientWidth;const avail=Math.min(maxWidth-2,window.innerHeight-v.getBoundingClientRect().top-10);const percent=Math.max(25,Math.min(400,Math.floor(avail/W*20)*5));setZoom(percent)}
+$('fit').onclick=()=>{autoFit=true;fitCanvas()};window.addEventListener('resize',()=>{placeTools();if($('app').hidden)fitGallery();else if(autoFit)fitCanvas();else {updateDrawWidth();updateViewLimit()}});
 $('sideTrial').value='2';$('kneadTrial').value='1';$('smoothLevel').value='2';rebuild();updateDrawWidth();requestAnimationFrame(()=>{fitCanvas();requestAnimationFrame(fitCanvas)});
 const Relay=(()=>{
 const pack=(b,n)=>{const u=new Uint8Array((n+7)>>3);for(let i=0;i<n;i++)if(b[i])u[i>>3]|=128>>(i&7);return u};
@@ -323,8 +339,8 @@ async function loadRelay(value){const raw=value.trim();const hash=raw.includes('
 $('relayMake').onclick=async()=>{if(relayBusy)return;if(cur)cv.onpointercancel();relayBusy=true;$('relayMake').disabled=true;status('次世代データを生成中…');try{await new Promise(r=>setTimeout(r,30));const current=S.b.slice(),name=$('workName').value.trim()||'無題';const b=baseS?Relay.deltaCommit(baseS,Relay.restore(baseS),current):Relay.shrink(current);const e=await Relay.encodeBest(b,256);const q=new URLSearchParams({v:'1',g:String(generation+1),n:name,d:Relay.b64e(e.u)});const u='https://katabomb.github.io/OekakiRelay/Relay/#'+q.toString();$('relayUrl').value=u;status('第'+(generation+1)+'世代 / '+u.length+'文字'+'');}catch(e){status('生成失敗：'+e.message)}finally{relayBusy=false;$('relayMake').disabled=false}};
 $('relayLoad').onclick=async()=>{if(relayBusy||cur)return;if(!confirm('現在の作品を置き換えますか？'))return;relayBusy=true;try{await loadRelay($('relayUrl').value)}catch(e){status(e.message)}finally{relayBusy=false}};
 $('relayCopy').onclick=async()=>{if(!$('relayUrl').value)return;try{await navigator.clipboard.writeText($('relayUrl').value);status('コピー完了')}catch(e){$('relayUrl').select();status('選択したURLを手動でコピーしてください')}};
-function gallery(){const c=$('art').getContext('2d'),im=c.createImageData(508,508);for(let y=0;y<508;y++)for(let x=0;x<508;x++){let j=(y*508+x)*4,v=S.b[(y+2)*512+x+2]?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}c.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+generation+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;window.scrollTo(0,0)}
-$('startEdit').onclick=()=>{if(relayBusy)return;$('gallery').hidden=true;$('app').hidden=false;window.scrollTo(0,0);requestAnimationFrame(()=>{fitCanvas();dirty()})};$('backGallery').onclick=gallery;
+function gallery(){const c=$('art').getContext('2d'),im=c.createImageData(508,508);for(let y=0;y<508;y++)for(let x=0;x<508;x++){let j=(y*508+x)*4,v=S.b[(y+2)*512+x+2]?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}c.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+generation+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;document.body.classList.remove('editing');window.scrollTo(0,0);requestAnimationFrame(fitGallery)}
+$('startEdit').onclick=()=>{if(relayBusy)return;$('gallery').hidden=true;$('app').hidden=false;document.body.classList.add('editing');placeTools();autoFit=true;window.scrollTo(0,0);requestAnimationFrame(()=>{fitCanvas();dirty();requestAnimationFrame(fitCanvas)})};$('backGallery').onclick=gallery;
 function shareData(){const u=$('relayUrl').value.trim();if(!u){status('先に次世代のURLを作ってください');return null}try{const q=new URLSearchParams(new URL(u).hash.slice(1));if(q.get('v')!=='1'||!q.get('d'))throw Error();return {url:u,title:'お絵かきリレー',text:'🎨 お絵かきリレー\n『'+(q.get('n')||'無題')+'』第'+q.get('g')+'世代\n絵に自由に描き加えて，次の人へつなごう！'}}catch(e){status('有効な作品URLを生成してください');return null}}
 $('mailShare').onclick=()=>{const d=shareData();if(d)location.href='mailto:?subject='+encodeURIComponent(d.title)+'&body='+encodeURIComponent(d.text+'\n'+d.url)};
 $('xShare').onclick=()=>{const d=shareData();if(d){window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(d.text+'\n@katabomb2\n#お絵かきリレー #PlayRelay')+'&url='+encodeURIComponent(d.url),'_blank','noopener');status('Xで投稿前にURLが途切れていないか確認してください')}};
