@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>お絵かきリレー v0.13試験版</title>
+<title>お絵かきリレー v0.14試験版</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -59,10 +59,10 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 .frame{width:min(508px,calc(100% - 56px),var(--gallery-size,340px))}
 #ctl #drawbar{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--bd)}
 }
-.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v0.13試験版 <span>· PlayRelay · @katabomb2</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
+.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v0.14試験版 <span>· PlayRelay · @katabomb2</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
 const $=i=>document.getElementById(i);
-const TOOLS={tip:['角',{size:2.4,density:.8,hard:.6}],face:['端面',{size:7,density:.65,hard:.6}],side:['側面',{size:30,density:.5,streak:.5}],smudge:['擦筆',{size:10,density:.6,spread:1,move:1.5}],knead:['練り消し',{size:10,density:.25,hard:.3}],erase:['消しゴム',{size:5,density:1,hard:.6}]};
-const P={size:2.4,density:.8,hard:.6,streak:.5,spread:1,move:1.5,angle:0};
+const TOOLS={tip:['角',{size:2.4,density:.8,hard:.6}],face:['端面',{size:7,density:.65,hard:.6}],side:['側面',{size:30,density:.5,streak:.5}],smudge:['擦筆',{size:10,density:.6,spread:1.6,move:1.5,loss:.02}],knead:['練り消し',{size:10,density:.25,hard:.3}],erase:['消しゴム',{size:5,density:1,hard:.6}]};
+const P={size:2.4,density:.8,hard:.6,streak:.5,spread:1.6,move:1.5,loss:.02,angle:0};
 const AL={method:'B5',mix:.3,grain:1.5,pseed:7,ppm:2.4,paperMM:210};
 let W=304,tool='tip',vm='2',log=[],redo=[],S,cur=null,R=null,results=[],raf=0,syncs=[];
 // ---- 決定的ハッシュ（整数演算のみ）
@@ -70,40 +70,41 @@ function hh(x,y,s){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math
 const hexCache={};
 function hexPaper(W){if(hexCache[W])return hexCache[W];const tile=[];for(let y=0;y<6;y++)for(let x=0;x<2;x++){let best=10;for(let j=-2;j<=4;j++)for(let k=-2;k<=3;k++){let u=Math.abs((x+.31-(k+(j%2)*.5)*2)/2),v=Math.abs((y+.27-j*3)/4);best=Math.min(best,Math.max(2*u,u+2*v))}tile.push({i:y*2+x,q:Math.max(0,1-best)})}tile.sort((a,b)=>a.q-b.q||a.i-b.i);const t=new Float32Array(12);tile.forEach((v,i)=>t[v.i]=(i+.5)/12);return hexCache[W]=Float32Array.from({length:W*W},(_,i)=>t[(Math.floor(i/W)%6)*2+i%W%2])}
 function bayerPaper(w){const a=[[0,2],[3,1]];return Float32Array.from({length:w*w},(_,i)=>{let x=i%w,y=Math.floor(i/w);return (16*a[y%2][x%2]+4*a[(y>>1)%2][(x>>1)%2]+a[(y>>2)%2][(x>>2)%2]+.5)/64})}
-function radialSmudge(S,cx,cy,r,a,spread){
- const W=S.W,b=S.b,T=S.T, candidates=[];let count=0;
- const k=Math.max(2,Math.min(12,Math.round(r*.38*spread)));
+// Local continuous density is temporary working data; the binary bitmap remains canonical.
+function densityAt(S,x,y,k=3){let sum=0,n=0;const W=S.W;for(let yy=Math.max(0,y-k);yy<=Math.min(W-1,y+k);yy++)for(let xx=Math.max(0,x-k);xx<=Math.min(W-1,x+k);xx++){sum+=S.b[yy*W+xx];n++}return sum/n}
+function radialSmudge(S,cx,cy,r,a,spread,loss,step){
+ const W=S.W,b=S.b,T=S.T, changes=[];
+ const k=Math.max(1,Math.min(12,Math.round(r*.55*spread)));
  for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(W-1,Math.ceil(cy+r));y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(W-1,Math.ceil(cx+r));x++){
  const d=Math.hypot(x-cx,y-cy)/r;if(d>=1)continue;const i=y*W+x;
- const f=Math.min(1,a*1.8)*(1-d*d);if(hh(x,y,S.n+193)>f)continue;
- let sum=0,n=0;for(let yy=Math.max(0,y-k);yy<=Math.min(W-1,y+k);yy++)for(let xx=Math.max(0,x-k);xx<=Math.min(W-1,x+k);xx++){sum+=b[yy*W+xx];n++}
- candidates.push({i,score:sum/n-T[i]*.65});count+=b[i];
- }candidates.sort((u,v)=>v.score-u.score||u.i-v.i);candidates.forEach((v,j)=>b[v.i]=+(j<count));
+ const old=Number.isNaN(S.tone[i])?densityAt(S,x,y):S.tone[i];
+ const f=Math.min(1,a*(1-d*d)*step/Math.max(1,r)*2);
+ const mean=densityAt(S,x,y,k), v=(old+(mean-old)*f)*Math.pow(1-loss,f);
+ changes.push([i,v]);
+ }for(const [i,v] of changes){S.tone[i]=v;b[i]=+(v>=T[i]);}
 }
 // ---- 1ダブ（先端・側面・擦筆・練り消し・消しゴム）
 function dab(S,st,s,cx,cy,pr,ux,uy,n){
  const W=S.W,b=S.b,T=S.T,p=st.p,tl=st.tool,sz=Math.max(1,p.size*s),sd=st.seed*100003+n,ss=st.seed;
  let A=sz/2,Bh=A,ex=1,ey=0;
  if(tl==='tip')A=Bh=Math.max(.75,A*(.25+.75*Math.sqrt(pr)));
- if(tl==='smudge'){radialSmudge(S,cx,cy,A,Math.min(1,p.density*pr),p.spread||1);return}
+ if(tl==='smudge'){radialSmudge(S,cx,cy,A,Math.min(1,p.density*pr),p.spread??1.6,p.loss??.02,Math.max(1,sz*.35));return}
  if(tl==='side'){A=sz/2;Bh=Math.max(.7,(p.fixedAngle||p.sideWidth)?sz*7/60:sz*.07);const ang=(p.angle||0)*Math.PI/180;if(p.fixedAngle){ex=Math.cos(ang);ey=Math.sin(ang)}else{ex=-uy*Math.cos(ang)+ux*Math.sin(ang);ey=ux*Math.cos(ang)+uy*Math.sin(ang)}}
  const rad=Math.max(A,Bh)+1.5,x0=Math.max(0,Math.floor(cx-rad)),x1=Math.min(W-1,Math.ceil(cx+rad)),y0=Math.max(0,Math.floor(cy-rad)),y1=Math.min(W-1,Math.ceil(cy+rad));
- const L=p.move*Math.max(1,sz*.15);
+ const changes=[];
+ const step=Math.max(tl==='tip'?.45:1,sz*(tl==='side'?.025:tl==='tip'?.08:.2));
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
   const dx=x-cx,dy=y-cy,al=dx*ex+dy*ey,ac=-dx*ey+dy*ex,d=Math.hypot(al/A,ac/Bh);if(d>=1)continue;
   const pf=d<p.hard?1:(1-d)/(1-p.hard+1e-6),i=y*W+x;let a=p.density*pr*pf;if(a<=0)continue;
-  if(tl==='tip'||tl==='face'||tl==='side'){
-   if(tl==='side'){const v=(x*ex+y*ey)/1.7,iv=Math.floor(v),f=v-iv;a*=1-p.streak*(hh(iv,0,ss)*(1-f)+hh(iv+1,0,ss)*f)}
-   if(tl==='side')a=Math.min(1,a*1.145);
-   if(!b[i]){
-    if(tl==='side'||tl==='face'){const chance=Math.min(.98,a*.72*(1.55-1.1*T[i]));if(hh(x,y,ss*173+19)<chance)b[i]=1;continue}
-    if(tl==='tip'){if((d<.38&&a>.12)||a>.75*T[i]+.15)b[i]=1;continue}
-   }
-  }else if(b[i]){
-   if(tl==='erase'){b[i]=0;continue}
-   if(tl==='knead'){const f=(1-d*d)*p.density*pr*.7;if(hh(x,y,ss*197+31)<f*(1.6-1.2*T[i]))b[i]=0;continue}
-  }
- }}
+  if(tl==='erase'){changes.push([i,0,0]);continue}
+  const old=Number.isNaN(S.tone[i])?densityAt(S,x,y):S.tone[i];
+  if(tl==='side'){const v=(x*ex+y*ey)/1.7,iv=Math.floor(v),f=v-iv;a*=1-p.streak*.35*(hh(iv,0,ss)*(1-f)+hh(iv+1,0,ss)*f)}
+  const rate=Math.min(1,a*step/Math.max(1,tl==='side'?Bh:A)*1.4);
+  const v=tl==='knead'?old*(1-rate):old+(1-old)*rate;
+  const bit=tl==='knead'?(b[i]&&v>=T[i]):(b[i]||v>=T[i]);
+  changes.push([i,v,+bit]);
+ }for(const [i,v,bit] of changes){S.tone[i]=v;b[i]=bit;}
+}
 function rawRunner(S,st,s){let last=null,carry=0,sx=0,sy=0,pts=0;const sz=st.p.size*s,step=Math.max(st.tool==='tip'?.45:1,sz*(st.tool==='side'?.025:st.tool==='tip'?.08:st.tool==='smudge'?.35:.2));
  return{add(q){const x=q.x*s,y=q.y*s;if(!last){last={x,y,p:q.p};return}
   const dx=x-last.x,dy=y-last.y,d=Math.hypot(dx,dy);if(d<.01)return;let ux=dx/d,uy=dy/d;
@@ -124,7 +125,7 @@ function runner(S,st,s){
  }
 return r;
 }
-function newState(W,alg){return {W,b:new Uint8Array(W*W),T:bayerPaper(W),alg,n:0}}
+function newState(W,alg){return {W,b:new Uint8Array(W*W),T:bayerPaper(W),tone:new Float32Array(W*W).fill(NaN),alg,n:0}}
 function applyStroke(S,st){const r=runner(S,st,1);st.pts.forEach(q=>r.add(q));r.end()}
 // ---- 表示（原寸・拡大はCSS拡大、縮小は線形光での面積平均）
 function drawTo(cv,b,W,m){const z=+m,w=z<1?Math.max(1,Math.round(W*z)):W;cv.width=cv.height=w;cv.style.width=Math.round(W*z)+'px';cv.style.height=Math.round(W*z)+'px';
@@ -140,7 +141,7 @@ function rebuild(){S=newState(W,AL);if(baseR)S.b.set(baseR);for(const st of log)
 function mk(par,def,obj,fn){const[k,l,mn,mx,st]=def,r=document.createElement('div');r.className='row';
  r.innerHTML=`<span class="l">${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}"><b></b>`;const i=r.children[1],o=r.children[2];
  const sync=()=>{i.value=obj[k];o.textContent=obj[k]};sync();i.oninput=()=>{obj[k]=+i.value;o.textContent=i.value;fn&&fn()};par.append(r);syncs.push(sync)}
-[['size','画材サイズ(mm)',.5,60,.5],['angle','側面の角度(°)',-90,90,5],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['move','移動量(擦筆)',.2,4,.1]].forEach(d=>mk($('sl'),d,P,updateFootprint));
+[['size','画材サイズ(mm)',.5,60,.5],['angle','側面の角度(°)',-90,90,5],['density','濃度・強さ',0,1,.01],['hard','縁の硬さ',0,.95,.01],['streak','筋(側面)',0,1,.01],['spread','拡散(擦筆)',0,3,.1],['loss','減衰(擦筆)',0,.1,.005]].forEach(d=>mk($('sl'),d,P,updateFootprint));
 $('vm').value=+vm*100;
 for(const t in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[t][0];b.dataset.t=t;b.onclick=()=>{tool=t;Object.assign(P,TOOLS[t][1]);syncs.forEach(f=>f());mark();updateFootprint()};$('tools').append(b)}
 const mark=()=>[...$('tools').children].forEach(b=>b.classList.toggle('on',b.dataset.t===tool));mark();
@@ -154,7 +155,7 @@ function track(e){const r=cv.getBoundingClientRect();const q={x:e.clientX-r.left
 cv.onpointerleave=()=>{hover=null;updateFootprint()};
 
 function add(e){const r=cv.getBoundingClientRect(),p=e.pointerType==='mouse'?1:(e.pressure||.5),q={x:Math.round((e.clientX-r.left)/r.width*W*10)/10,y:Math.round((e.clientY-r.top)/r.height*W*10)/10,p:Math.round(p*100)/100};cur.pts.push(q);R.add(q);dirty()}
-cv.onpointerdown=e=>{if(relayBusy||cur)return;track(e);e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};cur={tool,w:W,paperMM:AL.paperMM,seed:1+Math.floor(Math.random()*1e6),p:{...P,engine:2,curveVersion:4,smoothLevel:+$('smoothLevel').value,smoothPath:true,fixedAngle:false,sideWidth:true,size:Math.max(1,P.size*W/AL.paperMM)},pts:[]};R=runner(S,cur,1);add(e)};
+cv.onpointerdown=e=>{if(relayBusy||cur)return;track(e);e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};cur={tool,w:W,paperMM:AL.paperMM,seed:1+Math.floor(Math.random()*1e6),p:{...P,engine:3,curveVersion:4,smoothLevel:+$('smoothLevel').value,smoothPath:true,fixedAngle:false,sideWidth:true,size:Math.max(1,P.size*W/AL.paperMM)},pts:[]};R=runner(S,cur,1);add(e)};
 cv.onpointermove=e=>{track(e);if(cur){const es=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const v of(es.length?es:[e]))add(v)}};
 cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=()=>{if(!cur)return;R.end();log.push(cur);redo=[];cur=null;dirty()};
 const undo=()=>{if(log.length){redo.push(log.pop());rebuild()}},rdo=()=>{if(redo.length){log.push(redo.pop());rebuild()}};
