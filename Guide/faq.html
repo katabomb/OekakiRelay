@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>よくある質問 | お絵かきリレー</title><style>
+   body {
+  font:16px/1.7 system-ui,sans-serif;
+  background:#f2efe8;
+  color:#222;
+  max-width:760px;
+  margin:0 auto;
+  padding:24px 16px;
+}
+
+a {
+  color:#1f3864;
+  text-underline-offset:3px;
+}
+
+h1 {
+  font-size:26px;
+  line-height:1.4;
+}
+
+h2 {
+  font-size:19px;
+  margin:0 0 8px;
+}
+
+section {
+  background:white;
+  border:1px solid #d4d0c8;
+  border-radius:10px;
+  padding:18px;
+  margin:16px 0;
+}
+
+.example {
+  display:flex;
+  gap:16px;
+  align-items:flex-start;
+  flex-wrap:wrap;
+}
+
+.example img {
+  width:152px;
+  height:152px;
+  image-rendering:pixelated;
+}
+
+.example div {
+  flex:1;
+  min-width:180px;
+}
+
+p {
+  margin:6px 0 12px;
+}
+
+.muted {
+  color:#666;
+  font-size:14px;
+}
+  
+details{border-top:1px solid #ddd;padding:12px 0}summary{cursor:pointer;font-weight:600;color:#1f3864}details p{margin:10px 0 0}.compare{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}figure{margin:8px 0;text-align:center;flex:1;min-width:120px;max-width:240px}figure img{width:100%;height:auto;image-rendering:pixelated}figcaption{font-size:14px}nav a{display:inline-block;margin-right:16px} </style></head><body><nav><a href="index.html">← 描き方ガイド</a><a href="../Relay/index.html">お絵かきリレー</a></nav><h1>よくある質問（FAQ）</h1><p>質問をクリックすると回答が開きます。</p><section><h2>お絵かきリレーについて</h2><details><summary>Q1．普通のお絵かきアプリと何が違うのですか？</summary><p><strong>A．</strong>描いた絵の情報をURLに収め、受け取った人が続きを描けることが特徴です。</p></details>
+<details><summary>Q2．作品はサーバーに保存されているのですか？</summary><p><strong>A．</strong>作品を保存する専用サーバーは使いません。共有URL自体に作品の画像情報が含まれています。</p></details>
+<details><summary>Q3．一人でも遊べますか？</summary><p><strong>A．</strong>はい。自分で何世代も描き継ぎ、少しずつ作品を完成させることもできます。</p></details>
+</section>
+<section><h2>画質と圧縮・復元について</h2><details><summary>Q4．なぜ次世代の作品は元の絵と少し違うのですか？</summary><p><strong>A．</strong>304×304画素の絵から、2×2画素ごとに決められた1画素を取り出し、152×152画素分の情報を保存します。読み込み時には周囲の情報と紙目を利用して304×304画素に再構成します。元の情報の一部が失われるため、完全に同じ絵には戻りません。</p></details>
+<div class="compare"><figure><img src="完成作品.png" alt="圧縮前の女性の肖像"><figcaption>圧縮前</figcaption></figure><figure><img src="URL復元画像.png" alt="URLから復元した女性の肖像"><figcaption>URLから復元後</figcaption></figure></div><p class="muted">描き方ガイドのコンテ画風の作例です。細部や濃淡の変化に注目してください。</p><details><summary>Q5．なぜ普通の画像ファイルのように保存しないのですか？</summary><p><strong>A．</strong>元の画素をすべて保存するとURLが長くなり、共有しにくくなります。現行版ではURLを最大4000文字に抑えるため、画質と共有のしやすさの両立を図っています。なお、取り出した情報をさらに圧縮する処理自体は可逆です。</p></details>
+<details><summary>Q6．なぜ細い線や薄い色が消えることがあるのですか？</summary><p><strong>A．</strong>細い線や淡い部分は、保存対象の画素に黒い点が十分に含まれないことがあります。そのため、復元時に元の形や濃さを再現できない場合があります。</p></details>
+<details><summary>Q7．なぜ濃さが異なる二つの面が同じ濃さになることがあるのですか？</summary><p><strong>A．</strong>限られた画素から濃淡を推定するため、近い濃度の面が同じような濃さに復元されることがあります。隣り合う面には十分な濃度差をつけるのがおすすめです。</p></details>
+<details><summary>Q8．何世代もリレーすると、どんどん画質が低下するのですか？</summary><p><strong>A．</strong>復元時には保存対象の画素を元の値に戻す仕組みがあります。そのため、何も描き加えずに再保存した場合、保存される画像情報は変わりません。描き加えたり消したりした部分では新たな変化が生じることがあります。</p></details>
+<details><summary>Q9．次世代でどのような絵になるか事前に確認できますか？</summary><p><strong>A．</strong>はい。次世代のURLを作成し、「次世代の作品を開く」を押すと、現在の編集画面を残したまま別タブで復元作品を確認できます。</p></details>
+<details><summary>Q10．描いたままの絵を残すことはできますか？</summary><p><strong>A．</strong>PNG画像として保存できます。共有用URLとは別に、復元前の描画結果を残しておくことをおすすめします。</p></details>
+</section>
+<section><h2>描き方について</h2><details><summary>Q11．コンテ画風と貼り絵風は何が違うのですか？</summary><p><strong>A．</strong>コンテ画風は筆跡や紙目、柔らかな陰影を楽しむ描き方です。貼り絵風は濃淡の異なる面を組み合わせて形を作る描き方です。</p></details>
+<details><summary>Q12．貼り絵風では輪郭線を描かなくてもよいのですか？</summary><p><strong>A．</strong>はい。濃度の異なる面を隣り合わせることで、輪郭線がなくても形を表現できます。</p></details>
+<details><summary>Q13．定番のヒトと同じように人物を描く必要がありますか？</summary><p><strong>A．</strong>いいえ。定番のヒトは参考例です。体型や服装、姿勢などは自由に変えてください。</p></details>
+<details><summary>Q14．復元後もきれいに見える絵を描くコツはありますか？</summary><p><strong>A．</strong>極端に細い線や淡い線を多用せず、面の濃度差を十分につけましょう。次世代の作品を確認しながら描くことも有効です。</p></details>
+<details><summary>Q15．絵が苦手でも楽しめますか？</summary><p><strong>A．</strong>もちろんです。単純な形や面を組み合わせるだけでも作品が作れます。前の人の絵に少し描き加えるだけでも立派なリレーです。</p></details>
+</section>
+<section><h2>作品の共有について</h2><details><summary>Q16．何を使って作品を共有できますか？</summary><p><strong>A．</strong>LINE、メール、Discord、Xなど、URLを送信できるサービスが候補です。ただし、サービスごとの文字数制限やURLの扱いによっては共有できない場合があります。これらすべてでの動作を保証するものではありません。送信後に受信側で作品が開けるか確認してください。</p></details>
+<details><summary>Q17．画像を添付する必要はありますか？</summary><p><strong>A．</strong>ありません。URLの中に作品の画像情報が含まれているので、URLを送るだけで作品を共有できます。</p></details>
+<details><summary>Q18．作品を受け取った人もアプリをインストールする必要がありますか？</summary><p><strong>A．</strong>ありません。対応するブラウザで受け取ったURLを開くだけで、作品の鑑賞や続きを描くことができます。</p></details>
+<details><summary>Q19．SMS（ショートメッセージ）でも共有できますか？</summary><p><strong>A．</strong>SMSでは長いURLが分割されることが実際に確認されているため、おすすめしません。LINEやメールなど、長いURLを送れる手段をお試しください。</p></details>
+<details><summary>Q20．なぜ作品によってURLの長さが違うのですか？</summary><p><strong>A．</strong>絵の複雑さによって圧縮後のデータ量が異なるためです。作品名の長さも影響します。</p></details>
+<details><summary>Q21．何世代も描き継ぐとURLが長くなっていくのですか？</summary><p><strong>A．</strong>いいえ。筆跡の履歴ではなく、その時点の画像情報を保存するため、世代数に応じてデータが蓄積することはありません。</p></details>
+<details><summary>Q22．以前の世代の作品も見ることができますか？</summary><p><strong>A．</strong>各世代のURLを保存しておけば、対応する版のアプリでその世代の作品を開けます。</p></details>
+<details><summary>Q23．同じ作品から複数の人が続きを描いてもよいのですか？</summary><p><strong>A．</strong>はい。同じ作品から異なる方向に描き継ぎ、複数の作品へ発展させることもできます。</p></details>
+</section>
+<footer class="muted">お絵かきリレー · PlayRelay</footer></body></html>
