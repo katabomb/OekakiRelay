@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>お絵かきリレー v1.1</title>
+<title>お絵かきリレー v1.2</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -39,7 +39,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 
 
 
-<div class="row" id="smoothRow"><span class="l">曲線補正</span><select id="smoothLevel"><option value="0">なし</option><option value="1">弱</option><option value="2" selected>中</option><option value="3">強</option></select></div>
+<div class="row" id="smoothRow"><span class="l">曲線補正</span><select id="smoothLevel"><option value="0">なし</option><option value="1" selected>弱</option><option value="2">中</option><option value="3">強</option></select></div>
 
 
 
@@ -61,11 +61,11 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 .frame{width:min(508px,calc(100% - 56px),var(--gallery-size,340px))}
 #ctl #drawbar{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--bd)}
 }
-.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v1.1 <span>· PlayRelay</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
+.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v1.2 <span>· PlayRelay</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
 const $=i=>document.getElementById(i);
 const TOOLS={tip:['角',{size:1.5,density:.2,hard:.6}],face:['端面',{size:3,density:.05,hard:.6}],side:['側面',{size:15,density:.075,streak:.15,hard:.6}],smudge:['ぼかし',{size:15,density:.6}],knead:['練り消し',{size:6,density:.1,hard:.3}],erase:['消しゴム',{size:5,density:1,hard:1}],knife:['削りナイフ',{size:1,density:1,hard:1}]};
 const P={size:1.5,density:.2,hard:.6,streak:.15,angle:0};
-let toolDefaults=Object.fromEntries(Object.entries(TOOLS).map(([t,v])=>[t,{...P,...v[1],smoothLevel:'2'}]));
+let toolDefaults=Object.fromEntries(Object.entries(TOOLS).map(([t,v])=>[t,{...P,...v[1],smoothLevel:'1'}]));
 let toolSettings=Object.fromEntries(Object.entries(toolDefaults).map(([t,v])=>[t,{...v}]));
 Object.assign(P,toolSettings.side);
 const AL={method:'B5',mix:.3,grain:1.5,pseed:7,ppm:2.4,paperMM:210};
@@ -144,7 +144,7 @@ function drawTo(cv,b,W,m){const z=+m,w=z<1?Math.max(1,Math.round(W*z)):W;cv.widt
  const f=Math.max(0,Math.min(1,t/(k*k))),v=k>1?255*Math.pow(1-f,1/2.2):255*(1-f),o=(y*w+x)*4;d[o]=d[o+1]=d[o+2]=v;d[o+3]=255}
  c.putImageData(im,0,0)}
 const dirty=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawTo($('cv'),S.b,S.W,vm);drawReference();drawGrid();updateFootprint()})};
-let baseS=null,baseR=null,generation=1;
+let baseS=null,baseR=null,generation=0;
 function rebuild(){S=newState(W,AL);if(baseR)S.b.set(baseR);for(const st of log)applyStroke(S,st);dirty();updateFootprint()}
 let mode="conte";const sizes=[1.5,2,2.5,3,4,5,6,8,10,15,25,40];
 function mk(par,k,l,values,visible){const r=document.createElement('div');r.className='row';r.innerHTML=`<span class="l">${l}</span><input type="range" min="0" step="1"><b class="sliderValue"><span></span><span class="defaultStar" aria-hidden="true">★</span></b>`;const i=r.children[1],o=r.children[2];let vs=[];const sync=()=>{vs=values();r.hidden=!visible();r.style.display=visible()?'':'none';i.max=vs.length-1;i.value=vs.reduce((a,v,j)=>Math.abs(v-P[k])<Math.abs(vs[a]-P[k])?j:a,0);o.firstElementChild.textContent=P[k];o.lastElementChild.style.visibility=P[k]===toolDefaults[tool][k]?'visible':'hidden'};i.oninput=()=>{if(cur)return;P[k]=vs[+i.value];sync();updateFootprint()};par.append(r);syncs.push(sync);sync()}
@@ -195,7 +195,7 @@ function placeTools(){const bar=$('drawbar'),parent=desktop.matches?$('ctl'):$('
 function fitGallery(){if(!desktop.matches||$('gallery').hidden)return;const f=document.querySelector('.frame'),d=document.querySelector('.intro details summary');const bottom=d.getBoundingClientRect().bottom;const width=f.getBoundingClientRect().width-30;const target=Math.max(120,Math.min(508,Math.floor(width+window.innerHeight-bottom-42)));f.style.setProperty('--gallery-size',target+'px')}
 function fitCanvas(){if($('app').hidden)return;placeTools();const v=$('view'),m=$('main');const wide=window.matchMedia('(min-width:1100px)').matches;const maxWidth=wide?$('app').clientWidth-16-260-280-16:m.clientWidth;const avail=Math.min(maxWidth-2,window.innerHeight-v.getBoundingClientRect().top-10);const percent=Math.max(25,Math.min(400,Math.floor(avail/W*20)*5));setZoom(percent)}
 $('fit').onclick=()=>{autoFit=true;fitCanvas()};window.addEventListener('resize',()=>{placeTools();if($('app').hidden)fitGallery();else if(autoFit)fitCanvas();else {updateDrawWidth();updateViewLimit()}});
-$('smoothLevel').value='2';rebuild();updateDrawWidth();requestAnimationFrame(()=>{fitCanvas();requestAnimationFrame(fitCanvas)});
+$('smoothLevel').value='1';rebuild();updateDrawWidth();requestAnimationFrame(()=>{fitCanvas();requestAnimationFrame(fitCanvas)});
 const Relay=(()=>{
 const pack=(b,n)=>{const u=new Uint8Array((n+7)>>3);for(let i=0;i<n;i++)if(b[i])u[i>>3]|=128>>(i&7);return u};
 const unpack=(u,n)=>{const b=new Uint8Array(n);for(let i=0;i<n;i++)b[i]=(u[i>>3]>>(7-(i&7)))&1;return b};
@@ -280,7 +280,7 @@ async function decode(hash){let d=Relay.b64d(hash),v=new DataView(d.buffer,d.byt
 return {shrink,restore,encode,decode};})();
 let relayBusy=false;
 function status(t){$('relayStatus').textContent=t}
-function generationLabel(){$('generation').textContent='第'+generation+'世代'}
+function generationLabel(){$('generation').textContent='第'+(generation+1)+'世代'}
 async function loadRelay(value){let raw=value.trim(),hash=raw.includes('#')?raw.slice(raw.indexOf('#')+1):raw;if(hash.includes('='))throw Error('旧形式は旧版で開いてください');if(hash.length+44>4000)throw Error('URL長超過');let d=await Relay304.decode(hash);baseS=d.q;baseR=Relay304.restore(d.q);generation=d.g;log=[];redo=[];$('workName').value=d.name;generationLabel();rebuild();status('読み込み完了')}
 $('relayMake').onclick=async()=>{if(relayBusy)return;if(cur)cv.onpointercancel();relayBusy=true;$('relayMake').disabled=true;try{let name=$('workName').value.trim()||'無題';let u=await Relay304.encode(Relay304.shrink(S.b),name,generation+1);$('relayUrl').value=u;generatedRelayUrl=u;$('relayOpen').disabled=false;status('第'+(generation+1)+'世代 / '+u.length+'文字')}catch(e){status(e.message)}finally{relayBusy=false;$('relayMake').disabled=false}};
 $('relayLoad').onclick=async()=>{if(relayBusy||cur)return;if(!confirm('現在の作品を置き換えますか？'))return;relayBusy=true;try{await loadRelay($('relayUrl').value)}catch(e){status(e.message)}finally{relayBusy=false}};
@@ -297,8 +297,8 @@ function galleryTone(bits,w){
  for(let y=0;y<w;y++)for(let x=0;x<w;x++){let v=0;for(let j=-r;j<=r;j++)v+=k[j+r]*tmp[cl(y+j)*w+x];out[y*w+x]=Math.round(255*Math.pow(Math.max(0,Math.min(1,v)),1.5));}
  return out;
 }
-function gallery(){const c=$('art');c.width=c.height=W;const ctx=c.getContext('2d'),im=ctx.createImageData(W,W),tone=galleryTone(S.b,W);for(let i=0;i<tone.length;i++){let v=tone[i];im.data.set([v,v,v,255],i*4)}ctx.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+generation+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;document.body.classList.remove('editing');window.scrollTo(0,0);requestAnimationFrame(fitGallery)}
-$('startEdit').onclick=()=>{if(relayBusy)return;$('gallery').hidden=true;$('app').hidden=false;document.body.classList.add('editing');placeTools();autoFit=true;window.scrollTo(0,0);requestAnimationFrame(()=>{fitCanvas();dirty();requestAnimationFrame(fitCanvas)})};$('backGallery').onclick=gallery;
+function gallery(){const c=$('art');c.width=c.height=W;const ctx=c.getContext('2d'),im=ctx.createImageData(W,W),tone=galleryTone(S.b,W);for(let i=0;i<tone.length;i++){let v=tone[i];im.data.set([v,v,v,255],i*4)}ctx.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+(log.length?generation+1:Math.max(1,generation))+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;document.body.classList.remove('editing');window.scrollTo(0,0);requestAnimationFrame(fitGallery)}
+$('startEdit').onclick=()=>{if(relayBusy)return;generationLabel();$('gallery').hidden=true;$('app').hidden=false;document.body.classList.add('editing');placeTools();autoFit=true;window.scrollTo(0,0);requestAnimationFrame(()=>{fitCanvas();dirty();requestAnimationFrame(fitCanvas)})};$('backGallery').onclick=gallery;
 $('newDrawing').onclick=()=>{const u=new URL(location.href);u.hash='';window.open(u.href,'_blank','noopener')};
 function shareData(){const u=$('relayUrl').value.trim();if(!u){status('先に次世代のURLを作ってください');return null}return {url:u,title:'お絵かきリレー',text:'🎨 お絵かきリレー\n『'+($('workName').value||'無題')+'』第'+(generation+1)+'世代'}}
 $('mailShare').onclick=()=>{const d=shareData();if(d)location.href='mailto:?subject='+encodeURIComponent(d.title)+'&body='+encodeURIComponent(d.text+'\n'+d.url)};
