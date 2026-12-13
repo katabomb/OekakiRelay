@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>お絵かきリレー v1.0</title>
+<title>お絵かきリレー v1.1</title>
 <style>
 :root{--bg:#f2efe8;--pn:#fff;--fg:#222;--mut:#666;--bd:#c8c8c8;--ac:#1f3864;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1d;--pn:#2a2a2d;--fg:#eee;--mut:#aaa;--bd:#444;--ac:#8ab4f8}}
@@ -61,7 +61,7 @@ table{border-collapse:collapse;margin:4px 0}td,th{border:1px solid var(--bd);pad
 .frame{width:min(508px,calc(100% - 56px),var(--gallery-size,340px))}
 #ctl #drawbar{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--bd)}
 }
-.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v1.0 <span>· PlayRelay</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
+.tech summary{cursor:pointer;font-weight:600}.tech h4{font-size:14px;color:var(--ac);margin:18px 0 4px}.tech p{margin:4px 0 10px}.tech a{color:var(--ac);overflow-wrap:anywhere}.techlink{border-top:1px solid var(--bd);padding-top:10px}.appfooter{text-align:center;color:var(--mut);font-size:11px;padding:8px 12px 12px}.appfooter span{white-space:nowrap}</style><footer class="appfooter">お絵かきリレー v1.1 <span>· PlayRelay</span></footer><dialog id="saveDialog"><p>画像を長押しして写真に保存できます．</p><img id="pngPreview" alt="作品PNG"><div class="row"><button id="downloadPNG">PNGをダウンロード</button><button id="sharePNG">画像を共有</button><button id="closePNG">閉じる</button></div></dialog><script>
 const $=i=>document.getElementById(i);
 const TOOLS={tip:['角',{size:1.5,density:.2,hard:.6}],face:['端面',{size:3,density:.05,hard:.6}],side:['側面',{size:15,density:.075,streak:.15,hard:.6}],smudge:['ぼかし',{size:15,density:.6}],knead:['練り消し',{size:6,density:.1,hard:.3}],erase:['消しゴム',{size:5,density:1,hard:1}],knife:['削りナイフ',{size:1,density:1,hard:1}]};
 const P={size:1.5,density:.2,hard:.6,streak:.15,angle:0};
@@ -288,7 +288,16 @@ let generatedRelayUrl='';
 $('relayOpen').onclick=()=>{if(generatedRelayUrl)window.open(generatedRelayUrl,'_blank','noopener')};
 $('relayUrl').addEventListener('input',()=>{$('relayOpen').disabled=$('relayUrl').value.trim()!==generatedRelayUrl||!generatedRelayUrl});
 $('relayCopy').onclick=async()=>{if(!$('relayUrl').value)return;try{await navigator.clipboard.writeText($('relayUrl').value);status('コピー完了')}catch(e){$('relayUrl').select();status('選択したURLを手動でコピーしてください')}};
-function gallery(){const c=$('art');c.width=c.height=W;const ctx=c.getContext('2d'),im=ctx.createImageData(W,W);for(let i=0;i<S.b.length;i++){let v=S.b[i]?0:255;im.data.set([v,v,v,255],i*4)}ctx.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+generation+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;document.body.classList.remove('editing');window.scrollTo(0,0);requestAnimationFrame(fitGallery)}
+// Gallery-only tone correction. Never writes to the binary artwork.
+function galleryTone(bits,w){
+ const sigma=.75,r=3,k=Array.from({length:2*r+1},(_,i)=>Math.exp(-((i-r)**2)/(2*sigma*sigma))),sum=k.reduce((a,b)=>a+b,0);
+ for(let i=0;i<k.length;i++)k[i]/=sum;
+ const tmp=new Float64Array(w*w),out=new Uint8ClampedArray(w*w),cl=x=>Math.max(0,Math.min(w-1,x));
+ for(let y=0;y<w;y++)for(let x=0;x<w;x++){let v=0;for(let j=-r;j<=r;j++)v+=k[j+r]*(1-bits[y*w+cl(x+j)]);tmp[y*w+x]=v;}
+ for(let y=0;y<w;y++)for(let x=0;x<w;x++){let v=0;for(let j=-r;j<=r;j++)v+=k[j+r]*tmp[cl(y+j)*w+x];out[y*w+x]=Math.round(255*Math.pow(Math.max(0,Math.min(1,v)),1.5));}
+ return out;
+}
+function gallery(){const c=$('art');c.width=c.height=W;const ctx=c.getContext('2d'),im=ctx.createImageData(W,W),tone=galleryTone(S.b,W);for(let i=0;i<tone.length;i++){let v=tone[i];im.data.set([v,v,v,255],i*4)}ctx.putImageData(im,0,0);$('artName').textContent=$('workName').value.trim()||'無題';$('artGen').textContent='第'+generation+'世代';$('startEdit').textContent=baseS||log.length?'この作品に描き加える':'お絵かきを始める';$('app').hidden=true;$('gallery').hidden=false;document.body.classList.remove('editing');window.scrollTo(0,0);requestAnimationFrame(fitGallery)}
 $('startEdit').onclick=()=>{if(relayBusy)return;$('gallery').hidden=true;$('app').hidden=false;document.body.classList.add('editing');placeTools();autoFit=true;window.scrollTo(0,0);requestAnimationFrame(()=>{fitCanvas();dirty();requestAnimationFrame(fitCanvas)})};$('backGallery').onclick=gallery;
 $('newDrawing').onclick=()=>{const u=new URL(location.href);u.hash='';window.open(u.href,'_blank','noopener')};
 function shareData(){const u=$('relayUrl').value.trim();if(!u){status('先に次世代のURLを作ってください');return null}return {url:u,title:'お絵かきリレー',text:'🎨 お絵かきリレー\n『'+($('workName').value||'無題')+'』第'+(generation+1)+'世代'}}
